@@ -29,9 +29,11 @@ public class DataSourceService(IServiceProvider services) : IDataSourceService
 
     public T? FirstOrCreateDataSourceContext<T>() where T : DataSourceContext
     {
-        var pair = DataSourceContexts.FirstOrDefault();
-        if (pair.Value != null)
-            return pair.Value as T;
+        // 다른 타입의 데이터소스가 먼저 등록돼 있으면 null 이 반환되던 문제 수정:
+        // 요청한 타입 T 중 첫 번째를 찾고, 없으면 새로 만든다.
+        var existing = DataSourceContexts.Values.OfType<T>().FirstOrDefault();
+        if (existing != null)
+            return existing;
 
         return CreateDataSourceContext<T>();
     }
@@ -50,6 +52,8 @@ public class DataSourceService(IServiceProvider services) : IDataSourceService
     {
         var packageService = services.GetRequiredService<IPackageService>();
         var dataContext = packageService.CreateDataSourceContext(contextFullName);
+        if (dataContext?.State == null)
+            return null;
 
         var appStateService = services.GetRequiredService<IAppStateService>();
         appStateService.UpdateDataSource(dataContext.State);
@@ -82,6 +86,8 @@ public class DataSourceService(IServiceProvider services) : IDataSourceService
         // TODO:
         // 모든 위젯에서 해당 연결 끊기
         //WeakReferenceMessenger.Default.Send(new DataSourceRemovedMessage(context.State.Id));
+        if (dataSourceContext?.State == null)
+            return;
 
         var appStateService = services.GetRequiredService<IAppStateService>();
         appStateService.RemoveDataSource(dataSourceContext.State.Id);

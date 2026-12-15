@@ -134,12 +134,28 @@ public enum ApplicationTheme
     /// Scifi application theme.
     /// </summary>
     Scifi,
+
+    /// <summary>
+    /// Neon application theme. Dark based theme with glowing cyan / magenta accents.
+    /// This is the default theme of Corathing.
+    /// </summary>
+    Neon,
 }
 
 
 public interface IThemeService
 {
-    void Register(string stringNamespace, string lightUri, string darkUri);
+    /// <summary>
+    /// Registers theme resource dictionaries of a library.
+    /// When <paramref name="neonUri"/> is null, the dark dictionary is used for <see cref="ApplicationTheme.Neon"/>.
+    /// </summary>
+    void Register(string stringNamespace, string lightUri, string darkUri, string? neonUri = null);
+
+    /// <summary>
+    /// Registers a resource dictionary that is merged last (above every library theme)
+    /// only while <paramref name="theme"/> is applied. Used to override keys of third party themes.
+    /// </summary>
+    void RegisterOverlay(ApplicationTheme theme, string overlayUri);
     void Apply(ApplicationTheme theme,
         WindowBackdropType backgroundEffect = WindowBackdropType.Mica,
         bool updateAccent = true);

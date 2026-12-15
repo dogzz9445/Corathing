@@ -54,7 +54,7 @@ Organizer (Package/DataSource 서비스) → Organizer.WPF (DI, 뷰, 뷰모델)
 [App.xaml.cs](src/Apps/Corathing.Organizer.WPF/App.xaml.cs) 의 `ConfigureServices` 가 DI 컨테이너를 구성하고, 다음 순서로 초기화됩니다:
 
 1. `IAppStateService.InitializeAsync()` — `%AppData%\Corathing` (또는 사용자 지정 경로) 하위의 `AppData/Current/cora-organizer-settings.json` 을 읽어 **Project → Workflow → Widget / DataSource** 트리를 메모리에 로드.
-2. `IThemeService` — Light/Dark + Windows 11 backdrop (Mica/Acrylic) 적용.
+2. `IThemeService` — Light/Dark/Neon + Windows 11 backdrop (Mica/Acrylic) 적용. 저장된 테마가 없으면 **Neon** 이 기본값 (Neon 은 backdrop 없이 단색 배경).
 3. `IPackageService.LoadDLL("Corathing.Widgets.Basics.dll")` — 리플렉션으로 `[EntryCoraWidget]`, `[EntryCoraDataSource]`, 어셈블리 레벨 `[AssemblyCoraPackage*]` 속성을 읽어 **CoraWidgetInfo / CoraDataSourceInfo / CoraPackageInfo** 사전에 등록. NuGet 동적 로드도 같은 서비스(`LoadNugetFromFile`, `LoadNugetFromWebAsync`)에서 처리.
 4. `ILocalizationService.RegisterStringResourceManager(...)` — 각 어셈블리의 .resx 리소스를 등록. `LocalizationService` 는 싱글턴(`LocalizationService.Instance`)이며 [src/Shared/Corathing.Dashboards.WPF/Services/LocalizationService.cs](src/Shared/Corathing.Dashboards.WPF/Services/LocalizationService.cs) 에 위치.
 5. `MainWindow` 표시.
@@ -92,7 +92,7 @@ Organizer (Package/DataSource 서비스) → Organizer.WPF (DI, 뷰, 뷰모델)
 | `IPackageService` | Organizer/Services/PackageService.cs | DLL/NuGet 로드, 리플렉션 기반 위젯/데이터소스 메타정보 등록 |
 | `IDataSourceService` | Organizer/Services/DataSourceService.cs | DataSourceContext 생성/파기/조회 (Guid 기반) |
 | `ILocalizationService` | Dashboards.WPF/Services/LocalizationService.cs (싱글턴) | 네임스페이스별 `ResourceManager` 레지스트리 + 언어 전환 이벤트 |
-| `IThemeService` | Organizer.WPF/Services/ThemeService.cs | Light/Dark + Mica/Acrylic 적용, ResourceDictionary 스왑 |
+| `IThemeService` | Organizer.WPF/Services/ThemeService.cs | Light/Dark/**Neon(기본값)** + Mica/Acrylic 적용, ResourceDictionary 스왑. Neon 은 `Corathing.UI.WPF/Themes/Neon.xaml` + 서드파티 키를 덮어쓰는 `NeonOverlay.xaml`(`RegisterOverlay`, 가장 마지막에 병합) 로 구성 |
 | `IStorageService` | Organizer.WPF/Services/StorageService.cs | 글로벌/로컬/커스텀 AppData 경로 및 엔터티별 폴더 관리 |
 | `IDialogService` | Organizer.WPF/Services/DialogService.cs | Snackbar 알림 |
 | `INavigationDialogService` | Organizer.WPF/Services/NavigationDialogService.cs | 설정 화면용 breadcrumb 모달 |

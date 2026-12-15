@@ -107,6 +107,7 @@ public partial class MonacoWidgetContext : WidgetContext
         await _monacoController.SetThemeAsync(theme switch
         {
             ApplicationTheme.Dark => Wpf.Ui.Appearance.ApplicationTheme.Dark,
+            ApplicationTheme.Neon => Wpf.Ui.Appearance.ApplicationTheme.Dark,
             ApplicationTheme.Light => Wpf.Ui.Appearance.ApplicationTheme.Light,
             ApplicationTheme.HighContrast => Wpf.Ui.Appearance.ApplicationTheme.HighContrast,
             _ => Wpf.Ui.Appearance.ApplicationTheme.Unknown

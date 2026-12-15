@@ -126,6 +126,9 @@
   <data name="Corathing.Organizer.WPF.Dark" xml:space="preserve">
     <value>어두운 테마</value>
   </data>
+  <data name="Corathing.Organizer.WPF.Neon" xml:space="preserve">
+    <value>네온 테마</value>
+  </data>
   <data name="Corathing.Organizer.WPF.AppTheme" xml:space="preserve">
     <value>앱 테마</value>
   </data>

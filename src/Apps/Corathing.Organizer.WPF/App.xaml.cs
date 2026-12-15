@@ -51,6 +51,10 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // appsettings.json, AppData\Current, 위젯 DLL 등 상대경로가 모두 실행 폴더 기준이므로
+        // 바로가기/작업 스케줄러 등으로 다른 작업 디렉토리에서 실행돼도 같은 파일을 보도록 고정한다.
+        Environment.CurrentDirectory = AppContext.BaseDirectory;
+
         // 오류 발생 시 처리
         Application.Current.DispatcherUnhandledException += (sender, args) =>
         {
@@ -70,6 +74,7 @@ public partial class App : Application
                 MessageBoxImage.Error);
 
             Shutdown();
+            return;
         }
 
         Services = ConfigureServices(e.Args);
@@ -83,7 +88,7 @@ public partial class App : Application
         var appDashboards = appStateService.GetAppDashboardState();
 
         // Set the theme
-        var theme = appStateService.GetAppPreferenceState().Theme ?? ApplicationTheme.Light;
+        var theme = appStateService.GetAppPreferenceState().Theme ?? ApplicationTheme.Neon;
         var themeService = Services.GetService<IThemeService>();
         if (themeService != null)
         {
@@ -100,7 +105,12 @@ public partial class App : Application
             themeService.Register(
                 "Corathing.UI.WPF",
                 "pack://application:,,,/Corathing.UI.WPF;component/Themes/Light.xaml",
-                "pack://application:,,,/Corathing.UI.WPF;component/Themes/Dark.xaml"
+                "pack://application:,,,/Corathing.UI.WPF;component/Themes/Dark.xaml",
+                "pack://application:,,,/Corathing.UI.WPF;component/Themes/Neon.xaml"
+                );
+            themeService.RegisterOverlay(
+                ApplicationTheme.Neon,
+                "pack://application:,,,/Corathing.UI.WPF;component/Themes/NeonOverlay.xaml"
                 );
 
             if (appPreferences.UseSystemTheme)
@@ -119,6 +129,10 @@ public partial class App : Application
         LocalizationService.Instance.RegisterStringResourceManager(
             "Corathing.Organizer.WPF",
             CorathingOrganizerLocalizationStringResources.ResourceManager);
+
+        // 저장된 언어 적용 (이전에는 저장만 되고 시작 시 반영되지 않았음)
+        if (appPreferences.Language is ApplicationLanguage language && language != ApplicationLanguage.Unknown)
+            LocalizationService.Instance.Apply(language);
 
         // --------------------------------------------------------------------------
         // Configure authentication

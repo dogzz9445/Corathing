@@ -491,7 +491,8 @@
                 </ui:CardControl.Header>
                 <ComboBox Grid.Column="1"
                           MinWidth="200"
-                          SelectedIndex="{Binding CurrentApplicationTheme, Converter={StaticResource ThemeToIndexConverter}, Mode=TwoWay}">
+                          IsEnabled="False"
+                          SelectedIndex="0">
                     <ComboBoxItem Content="Ctrl + Alt + F" />
                     <ComboBoxItem Content="Ctrl + Alt + D" />
                 </ComboBox>
@@ -517,7 +518,8 @@
                 </ui:CardControl.Header>
                 <ComboBox Grid.Column="1"
                           MinWidth="200"
-                          SelectedIndex="{Binding CurrentApplicationTheme, Converter={StaticResource ThemeToIndexConverter}, Mode=TwoWay}">
+                          IsEnabled="False"
+                          SelectedIndex="0">
                     <ComboBoxItem Content="Ctrl + Alt + F" />
                     <ComboBoxItem Content="Ctrl + Alt + D" />
                 </ComboBox>
@@ -549,6 +551,7 @@
                           SelectedIndex="{Binding CurrentApplicationTheme, Converter={StaticResource ThemeToIndexConverter}, Mode=TwoWay}">
                     <ComboBoxItem Content="{localizations:Localization Corathing.Organizer.WPF.Light}" />
                     <ComboBoxItem Content="{localizations:Localization Corathing.Organizer.WPF.Dark}" />
+                    <ComboBoxItem Content="{localizations:Localization Corathing.Organizer.WPF.Neon}" />
                 </ComboBox>
             </ui:CardControl>
 
@@ -598,7 +601,8 @@
                 </ui:CardControl.Header>
                 <ComboBox Grid.Column="1"
                           MinWidth="200"
-                          SelectedIndex="{Binding CurrentApplicationTheme, Converter={StaticResource ThemeToIndexConverter}, Mode=TwoWay}">
+                          IsEnabled="False"
+                          SelectedIndex="0">
                     <ComboBoxItem Content="Light" />
                     <ComboBoxItem Content="Dark" />
                 </ComboBox>
@@ -625,7 +629,8 @@
                 </ui:CardControl.Header>
                 <ComboBox Grid.Column="1"
                           MinWidth="200"
-                          SelectedIndex="{Binding CurrentApplicationTheme, Converter={StaticResource ThemeToIndexConverter}, Mode=TwoWay}">
+                          IsEnabled="False"
+                          SelectedIndex="0">
                     <ComboBoxItem Content="Light" />
                     <ComboBoxItem Content="Dark" />
                 </ComboBox>

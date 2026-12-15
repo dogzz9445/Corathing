@@ -144,14 +144,14 @@ public class AppStateService : IAppStateService
         if (_cachedAppPackageState == null)
             ReadOrCreateAppStateByAppSettings().Wait();
 
-        ArgumentNullException.ThrowIfNull(_cachedAppDashboardState);
+        ArgumentNullException.ThrowIfNull(_cachedAppPackageState);
 
         return _cachedAppPackageState.CachedPackages.TryGetValue(id, out package);
     }
 
     public bool TryGetDataSource(Guid id, out DataSourceState dataSource)
     {
-        if (_cachedAppPackageState == null)
+        if (_cachedAppDashboardState == null)
             ReadOrCreateAppStateByAppSettings().Wait();
 
         ArgumentNullException.ThrowIfNull(_cachedAppDashboardState);
@@ -201,7 +201,7 @@ public class AppStateService : IAppStateService
 
     public async void UpdateDataSource(DataSourceState dataSource)
     {
-        if (_cachedAppPackageState == null)
+        if (_cachedAppDashboardState == null)
             await ReadOrCreateAppStateByAppSettings();
 
         _cachedAppDashboardState?.UpdateDataSource(dataSource);
@@ -427,8 +427,15 @@ public class AppStateService : IAppStateService
         if (!File.Exists(AppSettingsFilename))
         {
             var appSettings = AppSettingsFactory.Create();
-            var json = JsonSerializer.Serialize(appSettings);
-            await File.WriteAllTextAsync(AppSettingsFilename, json);
+            // 읽을 때 Corathing:Organizer 경로로 읽으므로 같은 구조로 써야 다음 실행에서 깨지지 않는다.
+            var rootNode = new JsonObject
+            {
+                ["Corathing"] = new JsonObject
+                {
+                    ["Organizer"] = JsonSerializer.SerializeToNode(appSettings, _serializerOptions)
+                }
+            };
+            await File.WriteAllTextAsync(AppSettingsFilename, rootNode.ToJsonString(_serializerOptions));
             _cachedAppSettings = appSettings;
             return appSettings;
         }
@@ -470,6 +477,19 @@ public class AppStateService : IAppStateService
     private async Task ReadOrCreateAppStateFromPath(string path)
     {
         _isReading = true;
+        try
+        {
+            await ReadOrCreateAppStateFromPathInternal(path);
+        }
+        finally
+        {
+            // 예외나 조기 return 으로 플래그가 남으면 이후 모든 저장이 무한 대기하게 된다.
+            _isReading = false;
+        }
+    }
+
+    private async Task ReadOrCreateAppStateFromPathInternal(string path)
+    {
         if (!File.Exists(path))
         {
             if (!Directory.Exists(Path.GetDirectoryName(Path.GetFullPath(path))))
@@ -513,26 +533,38 @@ public class AppStateService : IAppStateService
             _cachedAppPackageState?.RefreshCache();
             _cachedAppDashboardState?.RefreshCache();
         }
-        _isReading = false;
     }
 
     bool _isPending = false;
     bool _isReading = false;
     bool _isWriting = false;
+    bool _isDirty = false;
 
     private async Task PendingWriteAppState()
     {
+        // 이미 대기 중인 저장이 있으면 dirty 표시만 남긴다.
+        // 대기 중인 저장이 쓰기를 시작한 뒤에 들어온 변경도 루프에서 한 번 더 저장된다.
+        _isDirty = true;
         if (_isPending)
             return;
         _isPending = true;
 
-        while (_isWriting || _isReading)
+        try
         {
-            await Task.Delay(1);
+            while (_isDirty)
+            {
+                while (_isWriting || _isReading)
+                {
+                    await Task.Delay(1);
+                }
+                _isDirty = false;
+                await WrtieAppState();
+            }
         }
-        await WrtieAppState();
-
-        _isPending = false;
+        finally
+        {
+            _isPending = false;
+        }
     }
 
     public async void Flush()
@@ -548,6 +580,18 @@ public class AppStateService : IAppStateService
     private async Task WrtieAppState()
     {
         _isWriting = true;
+        try
+        {
+            await WriteAppStateInternal();
+        }
+        finally
+        {
+            _isWriting = false;
+        }
+    }
+
+    private async Task WriteAppStateInternal()
+    {
         using var fileStream = File.Open(GetOrganizerSettingsFilename(), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
         using var streamReader = new StreamReader(fileStream, Encoding.UTF8);
         var json = await streamReader.ReadToEndAsync();
@@ -563,7 +607,6 @@ public class AppStateService : IAppStateService
         fileStream.SetLength(0);
         fileStream.Seek(0, SeekOrigin.Begin);
         await fileStream.WriteAsync(Encoding.UTF8.GetBytes(rootNode.ToJsonString(_serializerOptions)));
-        _isWriting = false;
     }
 
     private async Task UpdateInternal(AppDashboardState appState)

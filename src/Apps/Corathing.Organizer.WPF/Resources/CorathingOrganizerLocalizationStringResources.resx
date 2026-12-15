@@ -106,6 +106,9 @@
   <data name="Corathing.Organizer.WPF.Dark" xml:space="preserve">
     <value></value>
   </data>
+  <data name="Corathing.Organizer.WPF.Neon" xml:space="preserve">
+    <value></value>
+  </data>
   <data name="Corathing.Organizer.WPF.AppTheme" xml:space="preserve">
     <value></value>
   </data>
