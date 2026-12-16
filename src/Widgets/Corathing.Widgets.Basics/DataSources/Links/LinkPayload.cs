@@ -1,52 +1,60 @@
 using System.Globalization;
 using System.Text;
 
-namespace Corathing.Widgets.Basics.DataSources.Sockets;
+namespace Corathing.Widgets.Basics.DataSources.Links;
 
 // Windows/WPF 에 의존하지 않는다 (테스트 프로젝트가 이 파일을 링크해서 검증).
 
-public enum SocketProtocol
-{
-    Tcp,
-    Udp,
-}
-
-public enum SocketPayloadFormat
+public enum LinkPayloadFormat
 {
     Text,
     Hex,
 }
 
-public enum SocketLineEnding
+/// <summary>
+/// 상태 파일에는 숫자로 저장되므로 값을 끼워 넣지 말고 끝에만 추가한다.
+/// </summary>
+public enum LinkLineEnding
 {
     None,
     Lf,
     CrLf,
+    Cr,
 }
 
-public static class SocketPayload
+public static class LinkPayload
 {
     /// <summary>
-    /// 보낼 바이트로 바꾼다. Hex 는 공백·쉼표·<c>0x</c>·<c>-</c> 를 무시하고 두 글자씩 읽는다. 줄 끝은 Text 에만 붙인다.
+    /// 보낼 바이트로 바꾼다. Hex 는 공백·쉼표·<c>0x</c>·<c>-</c>·<c>:</c> 를 무시하고 두 글자씩 읽는다. 줄 끝은 Text 에만 붙인다.
     /// </summary>
     /// <exception cref="FormatException">16진수가 아니거나 글자 수가 홀수.</exception>
-    public static byte[] Encode(string text, SocketPayloadFormat format, SocketLineEnding lineEnding)
+    public static byte[] Encode(string text, LinkPayloadFormat format, LinkLineEnding lineEnding)
     {
-        if (format == SocketPayloadFormat.Hex)
+        if (format == LinkPayloadFormat.Hex)
             return ParseHex(text);
         return Encoding.UTF8.GetBytes(text + LineEndingText(lineEnding));
     }
 
-    public static string Decode(ReadOnlySpan<byte> bytes, SocketPayloadFormat format)
-        => format == SocketPayloadFormat.Hex
-            ? Convert.ToHexString(bytes).Chunk(2).Aggregate(new StringBuilder(), (sb, pair) =>
-                (sb.Length > 0 ? sb.Append(' ') : sb).Append(pair)).ToString()
-            : Encoding.UTF8.GetString(bytes);
-
-    public static string LineEndingText(SocketLineEnding lineEnding) => lineEnding switch
+    public static string Decode(ReadOnlySpan<byte> bytes, LinkPayloadFormat format)
     {
-        SocketLineEnding.Lf => "\n",
-        SocketLineEnding.CrLf => "\r\n",
+        if (format == LinkPayloadFormat.Text)
+            return Encoding.UTF8.GetString(bytes);
+        var hex = Convert.ToHexString(bytes);
+        var builder = new StringBuilder(hex.Length * 3 / 2);
+        for (var i = 0; i < hex.Length; i += 2)
+        {
+            if (i > 0)
+                builder.Append(' ');
+            builder.Append(hex, i, 2);
+        }
+        return builder.ToString();
+    }
+
+    public static string LineEndingText(LinkLineEnding lineEnding) => lineEnding switch
+    {
+        LinkLineEnding.Lf => "\n",
+        LinkLineEnding.CrLf => "\r\n",
+        LinkLineEnding.Cr => "\r",
         _ => "",
     };
 
@@ -79,36 +87,41 @@ public static class SocketPayload
 }
 
 /// <summary>
-/// TCP 스트림을 메시지로 나눈다. 줄 끝이 있으면 줄 단위(끝의 <c>\r</c> 는 뗌), 없으면 받은 덩어리 그대로.
+/// 바이트 스트림을 메시지로 나눈다. Lf/CrLf 는 <c>\n</c> 에서 나누고 끝의 <c>\r</c> 를 떼며,
+/// Cr 은 <c>\r</c> 에서 나누고 앞의 <c>\n</c> 을 뗀다. None 이면 받은 덩어리 그대로.
 /// 줄 끝 없이 너무 길어지면 그만큼을 한 메시지로 내보낸다.
 /// </summary>
-public sealed class SocketFramer
+public sealed class LinkFramer
 {
     public const int MaximumMessageLength = 64 * 1024;
 
-    private readonly SocketLineEnding _lineEnding;
+    private readonly LinkLineEnding _lineEnding;
     private readonly List<byte> _buffer = new();
 
-    public SocketFramer(SocketLineEnding lineEnding)
+    public LinkFramer(LinkLineEnding lineEnding)
     {
         _lineEnding = lineEnding;
     }
 
     public IReadOnlyList<byte[]> Push(ReadOnlySpan<byte> chunk)
     {
-        if (_lineEnding == SocketLineEnding.None)
+        if (_lineEnding == LinkLineEnding.None)
             return chunk.IsEmpty ? [] : [chunk.ToArray()];
 
+        var delimiter = _lineEnding == LinkLineEnding.Cr ? (byte)'\r' : (byte)'\n';
         var messages = new List<byte[]>();
         foreach (var b in chunk)
         {
-            if (b == (byte)'\n')
+            if (b == delimiter)
             {
-                var length = _buffer.Count > 0 && _buffer[^1] == (byte)'\r' ? _buffer.Count - 1 : _buffer.Count;
+                var length = _lineEnding != LinkLineEnding.Cr && _buffer.Count > 0 && _buffer[^1] == (byte)'\r'
+                    ? _buffer.Count - 1 : _buffer.Count;
                 messages.Add(_buffer.GetRange(0, length).ToArray());
                 _buffer.Clear();
                 continue;
             }
+            if (_lineEnding == LinkLineEnding.Cr && b == (byte)'\n' && _buffer.Count == 0)
+                continue;
             _buffer.Add(b);
             if (_buffer.Count >= MaximumMessageLength)
             {
@@ -122,10 +135,10 @@ public sealed class SocketFramer
     public void Reset() => _buffer.Clear();
 }
 
-public static class SocketValues
+public static class LinkValues
 {
     /// <summary>
-    /// <c>set connected</c> 의 값. true/on/1/yes, false/off/0/no.
+    /// 참거짓 글자. true/on/1/yes, false/off/0/no (대소문자 무시).
     /// </summary>
     public static bool TryParseBoolean(string? text, out bool value)
     {
@@ -143,6 +156,8 @@ public static class SocketValues
         }
     }
 
-    public static string Describe(SocketProtocol protocol, string? host, int port)
-        => $"{protocol.ToString().ToLowerInvariant()}://{host}:{port.ToString(CultureInfo.InvariantCulture)}";
+    public static bool TryParseNumber(string? text, out double value)
+        => double.TryParse(text?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value) && double.IsFinite(value);
+
+    public static string FormatNumber(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 }

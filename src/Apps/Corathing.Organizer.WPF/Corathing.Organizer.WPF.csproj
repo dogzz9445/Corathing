@@ -38,6 +38,9 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Localization.Abstractions" Version="10.0.16" />
     <PackageReference Include="Usa.Smart.Navigation.Windows" Version="2.16.0" />
+    <!-- 위젯 플러그인(시리얼 포트 데이터소스)이 쓰는 패키지. 패키지의 기본 DLL 은 "지원 안 함" 껍데기이고 Windows 구현은
+         runtimes/win 에 있어서, 플러그인 폴더를 복사하는 방식으로는 고를 수 없다. 앱이 참조하면 앱의 deps.json 이 고른다. 백서 D-24 -->
+    <PackageReference Include="System.IO.Ports" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

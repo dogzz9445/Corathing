@@ -1,6 +1,9 @@
+using System.ComponentModel;
+
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using Corathing.Contracts.DataContexts;
+using Corathing.Widgets.Basics.DataSources.Links;
 
 namespace Corathing.Widgets.Basics.DataSources.Sockets;
 
@@ -8,9 +11,10 @@ public partial class SocketDataSourceOptionContext : CustomSettingsContext
 {
     public IReadOnlyList<SocketProtocol> Protocols { get; } = Enum.GetValues<SocketProtocol>();
 
-    public IReadOnlyList<SocketPayloadFormat> Formats { get; } = Enum.GetValues<SocketPayloadFormat>();
-
-    public IReadOnlyList<SocketLineEnding> LineEndings { get; } = Enum.GetValues<SocketLineEnding>();
+    /// <summary>
+    /// 형식·줄 끝·연결·장치 포인트 (시리얼과 같은 화면).
+    /// </summary>
+    public LinkSettingsContext Link { get; } = new();
 
     [ObservableProperty]
     private SocketProtocol _protocol;
@@ -24,22 +28,12 @@ public partial class SocketDataSourceOptionContext : CustomSettingsContext
     [ObservableProperty]
     private int _localPort;
 
-    [ObservableProperty]
-    private SocketPayloadFormat _format;
-
-    [ObservableProperty]
-    private SocketLineEnding _lineEnding;
-
-    [ObservableProperty]
-    private bool _autoConnect;
-
-    [ObservableProperty]
-    private int _reconnectSeconds;
-
     protected override void OnCreate(object? defaultOption)
     {
         if (defaultOption is not SocketDataSourceOption)
             throw new ArgumentException($"Not a valid type for CustomSettings {nameof(SocketDataSourceOption)}");
+        // 공통 부분이 바뀐 것을 기반 클래스의 PropertyChanged 로 알려야 저장(OnContextChanged)이 돈다.
+        Link.Changed += (_, _) => OnPropertyChanged(new PropertyChangedEventArgs(nameof(Link)));
     }
 
     protected override void OnContextChanged()
@@ -50,10 +44,7 @@ public partial class SocketDataSourceOptionContext : CustomSettingsContext
         option.Host = string.IsNullOrWhiteSpace(Host) ? null : Host.Trim();
         option.Port = Math.Clamp(Port, 0, SocketDataSourceOption.MaximumPort);
         option.LocalPort = Math.Clamp(LocalPort, 0, SocketDataSourceOption.MaximumPort);
-        option.Format = Format;
-        option.LineEnding = LineEnding;
-        option.AutoConnect = AutoConnect;
-        option.ReconnectSeconds = Math.Clamp(ReconnectSeconds, 0, 3_600);
+        Link.Apply(option);
     }
 
     protected override void OnSettingsChanged(object? option)
@@ -64,9 +55,6 @@ public partial class SocketDataSourceOptionContext : CustomSettingsContext
         Host = socketOption.Host;
         Port = socketOption.Port;
         LocalPort = socketOption.LocalPort;
-        Format = socketOption.Format;
-        LineEnding = socketOption.LineEnding;
-        AutoConnect = socketOption.AutoConnect;
-        ReconnectSeconds = socketOption.ReconnectSeconds;
+        Link.Load(socketOption);
     }
 }

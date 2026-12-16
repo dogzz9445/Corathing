@@ -13,4 +13,5 @@
 - Action Button (액션 버튼)
 - Toggle (토글)
 - Slider (슬라이더)
+- Text Input (입력창 · 터미널)
 - 

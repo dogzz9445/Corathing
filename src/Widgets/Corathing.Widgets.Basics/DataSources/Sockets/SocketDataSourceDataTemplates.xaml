@@ -30,28 +30,8 @@
                                     Description="Port to receive on. 0: any (only replies to what you sent).">
                 <TextBox Text="{Binding LocalPort, UpdateSourceTrigger=LostFocus}" />
             </settings:SettingsBlock>
-            <settings:SettingsBlock CategoryText="Socket:"
-                                    Header="Format"
-                                    Description="Text: UTF-8. Hex: bytes written like 01 A0 FF.">
-                <ComboBox ItemsSource="{Binding Formats}"
-                          SelectedItem="{Binding Format}" />
-            </settings:SettingsBlock>
-            <settings:SettingsBlock CategoryText="Socket:"
-                                    Header="Line ending"
-                                    Description="Text only: added to what you send and splits TCP input into messages. None or Hex: each received chunk is a message.">
-                <ComboBox ItemsSource="{Binding LineEndings}"
-                          SelectedItem="{Binding LineEnding}" />
-            </settings:SettingsBlock>
-            <settings:SettingsBlock CategoryText="Socket:"
-                                    Header="Connect automatically"
-                                    Description="Stay connected while a widget shows this data source.">
-                <CheckBox IsChecked="{Binding AutoConnect}" />
-            </settings:SettingsBlock>
-            <settings:SettingsBlock CategoryText="Socket:"
-                                    Header="Reconnect after (s)"
-                                    Description="0: do not reconnect.">
-                <TextBox Text="{Binding ReconnectSeconds, UpdateSourceTrigger=LostFocus}" />
-            </settings:SettingsBlock>
+            <!-- 형식·줄 끝·연결·장치 포인트: Links/LinkDataTemplates.xaml -->
+            <ContentPresenter Content="{Binding Link}" />
         </StackPanel>
     </DataTemplate>
 

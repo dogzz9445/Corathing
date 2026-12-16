@@ -46,6 +46,8 @@ dotnet test --project tests/Corathing.Contracts.Utils.Tests/Corathing.Contracts.
 
 [Corathing.Organizer.WPF.csproj](src/Apps/Corathing.Organizer.WPF/Corathing.Organizer.WPF.csproj) 는 `Corathing.Widgets.Basics` 를 **ProjectReference 가 아닌 DLL `<Reference>`** 로 참조합니다. 의도된 구조입니다 — 위젯은 플러그인이라 `PackageService.LoadDLL("Corathing.Widgets.Basics.dll")` 로 런타임에 리플렉션 로드되고, 컴파일 타임 종속을 만들고 싶지 않기 때문. 빌드 순서는 `BuildWidgetPackages` 타깃(`BeforeTargets="ResolveAssemblyReferences"`)이 Widgets.Basics 를 먼저 빌드해 `bin/$(Configuration)/net10.0-windows10.0.19041.0/` 에 DLL 을 만들고(단독 publish 를 위해 필요하면 restore 도 수행), HintPath 는 그 경로를 가리킵니다. Reference 는 `Private=false` 라서 자동 복사되지 않으므로 `CopyWidgetPackages`(빌드 후 `$(OutDir)`)와 `PublishWidgetPackages`(게시 후 `$(PublishDir)`)가 위젯 DLL 과 그 의존 파일을 복사합니다 — 이게 없으면 런타임에 `LoadDLL` 이 실패합니다. 이 관계를 깨지 않도록 주의하세요.
 
+위젯에 **플랫폼별 런타임 구현이 있는 패키지**(`runtimes/win/...` 에 진짜 DLL 이 있는 것, 예: `System.IO.Ports`)를 추가하면 앱 csproj 에도 같은 버전으로 참조를 넣으세요. 플러그인 폴더 복사로는 기본 DLL("지원 안 함" 껍데기)이 불려 옵니다 (백서 D-24). CI 는 `System.IO.Ports.dll` 이 Windows 구현인지 검사합니다.
+
 ## 상위 아키텍처
 
 플러그인 기반 위젯 시스템입니다. 레이어 구조는 다음과 같습니다:
@@ -102,7 +104,8 @@ Organizer (Package/DataSource 서비스) → Organizer.WPF (DI, 뷰, 뷰모델)
 - 쓰기는 표준 액션 이름(`LiveActions.Set`/`Toggle`, 인자 `point`/`value`)을 쓰고, 바꿀 수 있는 포인트는 `Writable: true` 로 표시한다. 그래야 토글 같은 범용 위젯이 붙는다.
 - 구독하는 위젯은 `LiveWidgetContext` 를 상속하고 뷰 생성자에서 `LiveWidgetViewAttacher.Register(this)` — `OnCreate` 에서 구독하면 설정 창 미리보기 위젯이 구독을 놓지 않는다.
 - 범용 위젯의 옵션은 `[ReferenceCoraDataSourceProperty(typeof(LiveDataSourceContext))]` 로 기반 타입을 가리킨다.
-- 테스트 프로젝트가 링크해서 리눅스에서 돌리는 파일이 있다 (목록: 테스트 csproj 의 `Linked\` 항목 — 시스템 지표 계산, 값 추출, 변수, 슬라이더 계산, 소켓 데이터소스 전체). 여기에 WPF/Windows 타입을 넣지 말 것.
+- 테스트 프로젝트가 링크해서 리눅스에서 돌리는 파일이 있다 (목록: 테스트 csproj 의 `Linked\` 항목 — 시스템 지표 계산, 값 추출, 변수, 슬라이더 계산, `DataSources/Links/` 와 소켓 데이터소스 전체). 여기에 WPF/Windows 타입을 넣지 말 것.
+- 바이트 스트림으로 장치와 주고받는 데이터소스는 `LinkDataSourceContext<TOption>` 을 상속하고 연결을 여는 방법(`OpenAsync`)만 구현한다 (소켓·시리얼 참고).
 
 ### 서비스 레이어 (Organizer.WPF DI)
 

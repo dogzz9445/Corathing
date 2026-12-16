@@ -55,9 +55,15 @@ jobs:
     - name: Verify widget plugin is in publish output
       shell: pwsh
       run: |
-        $required = @('Corathing.Organizer.WPF.exe', 'Corathing.Widgets.Basics.dll', 'appsettings.json')
+        $required = @('Corathing.Organizer.WPF.exe', 'Corathing.Widgets.Basics.dll', 'appsettings.json', 'System.IO.Ports.dll')
         $missing = $required | Where-Object { -not (Test-Path (Join-Path '${{ github.workspace }}\publish' $_)) }
         if ($missing) { Write-Error "Missing in publish output: $($missing -join ', ')"; exit 1 }
+        # 시리얼 포트 데이터소스: 패키지의 기본 DLL 은 "지원 안 함" 껍데기다. Windows 구현이어야 한다 (백서 D-24).
+        # Windows 구현에만 [SupportedOSPlatform("windows")] 가 있다. pwsh 의 .NET 이 더 낮을 수 있어 리플렉션 대신 바이트에서 찾는다.
+        $ports = [System.IO.File]::ReadAllBytes((Join-Path '${{ github.workspace }}\publish' 'System.IO.Ports.dll'))
+        if (-not [System.Text.Encoding]::ASCII.GetString($ports).Contains('windows')) {
+          Write-Error "System.IO.Ports.dll in publish output is not the Windows implementation"; exit 1
+        }
 
     - name: Upload build artifacts
       uses: actions/upload-artifact@v4

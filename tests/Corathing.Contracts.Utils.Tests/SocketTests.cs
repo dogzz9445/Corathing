@@ -5,20 +5,21 @@ using System.Text;
 
 using Corathing.Contracts.Bases;
 using Corathing.Contracts.Live;
+using Corathing.Widgets.Basics.DataSources.Links;
 using Corathing.Widgets.Basics.DataSources.Sockets;
 
 namespace Corathing.Contracts.Utils.Tests;
 
-public class SocketPayloadTests
+public class LinkPayloadTests
 {
     [Theory]
-    [InlineData("hi", SocketLineEnding.None, "68 69")]
-    [InlineData("hi", SocketLineEnding.Lf, "68 69 0A")]
-    [InlineData("hi", SocketLineEnding.CrLf, "68 69 0D 0A")]
-    public void Text_is_utf8_with_line_ending(string text, SocketLineEnding ending, string expectedHex)
+    [InlineData("hi", LinkLineEnding.None, "68 69")]
+    [InlineData("hi", LinkLineEnding.Lf, "68 69 0A")]
+    [InlineData("hi", LinkLineEnding.CrLf, "68 69 0D 0A")]
+    public void Text_is_utf8_with_line_ending(string text, LinkLineEnding ending, string expectedHex)
     {
-        var bytes = SocketPayload.Encode(text, SocketPayloadFormat.Text, ending);
-        Assert.Equal(expectedHex, SocketPayload.Decode(bytes, SocketPayloadFormat.Hex));
+        var bytes = LinkPayload.Encode(text, LinkPayloadFormat.Text, ending);
+        Assert.Equal(expectedHex, LinkPayload.Decode(bytes, LinkPayloadFormat.Hex));
     }
 
     [Theory]
@@ -28,7 +29,7 @@ public class SocketPayloadTests
     [InlineData("", new byte[0])]
     public void Hex_ignores_separators_and_never_adds_line_ending(string text, byte[] expected)
     {
-        Assert.Equal(expected, SocketPayload.Encode(text, SocketPayloadFormat.Hex, SocketLineEnding.CrLf));
+        Assert.Equal(expected, LinkPayload.Encode(text, LinkPayloadFormat.Hex, LinkLineEnding.CrLf));
     }
 
     [Theory]
@@ -36,13 +37,13 @@ public class SocketPayloadTests
     [InlineData("ABC")]
     public void Hex_rejects_bad_digits_and_odd_length(string text)
     {
-        Assert.Throws<FormatException>(() => SocketPayload.Encode(text, SocketPayloadFormat.Hex, SocketLineEnding.None));
+        Assert.Throws<FormatException>(() => LinkPayload.Encode(text, LinkPayloadFormat.Hex, LinkLineEnding.None));
     }
 
     [Fact]
     public void Framer_splits_lines_across_chunks_and_strips_carriage_return()
     {
-        var framer = new SocketFramer(SocketLineEnding.Lf);
+        var framer = new LinkFramer(LinkLineEnding.Lf);
         Assert.Empty(framer.Push("hel"u8));
         var messages = framer.Push("lo\r\nworld\n\npart"u8);
         Assert.Equal(["hello", "world", ""], messages.Select(m => Encoding.UTF8.GetString(m)));
@@ -50,14 +51,22 @@ public class SocketPayloadTests
     }
 
     [Fact]
+    public void Framer_with_carriage_return_splits_on_it_and_drops_following_newline()
+    {
+        var framer = new LinkFramer(LinkLineEnding.Cr);
+        var messages = framer.Push("OK\r\nPWR=1\rpart"u8);
+        Assert.Equal(["OK", "PWR=1"], messages.Select(m => Encoding.UTF8.GetString(m)));
+    }
+
+    [Fact]
     public void Framer_without_line_ending_passes_chunks_and_caps_long_lines()
     {
-        Assert.Single(new SocketFramer(SocketLineEnding.None).Push("a\nb"u8));
+        Assert.Single(new LinkFramer(LinkLineEnding.None).Push("a\nb"u8));
 
-        var framer = new SocketFramer(SocketLineEnding.Lf);
-        var messages = framer.Push(new byte[SocketFramer.MaximumMessageLength + 10]);
+        var framer = new LinkFramer(LinkLineEnding.Lf);
+        var messages = framer.Push(new byte[LinkFramer.MaximumMessageLength + 10]);
         Assert.Single(messages);
-        Assert.Equal(SocketFramer.MaximumMessageLength, messages[0].Length);
+        Assert.Equal(LinkFramer.MaximumMessageLength, messages[0].Length);
     }
 }
 
@@ -108,27 +117,27 @@ public class SocketDataSourceTests
             var context = Create(new SocketDataSourceOption { Port = port });
             var received = new ConcurrentQueue<string>();
 
-            using var subscription = context.Subscribe(SocketDataSourceContext.Received, u => received.Enqueue(u.Value.Text ?? ""));
+            using var subscription = context.Subscribe(LinkPoints.Received, u => received.Enqueue(u.Value.Text ?? ""));
             using var server = await listener.AcceptTcpClientAsync().WaitAsync(Timeout);
-            await Until(() => context.GetLatest(SocketDataSourceContext.Connected)?.Boolean == true);
+            await Until(() => context.GetLatest(LinkPoints.Connected)?.Boolean == true);
 
             var stream = server.GetStream();
             await stream.WriteAsync("hello\r\nwor"u8.ToArray());
             await stream.WriteAsync("ld\n"u8.ToArray());
             await Until(() => received.Count == 2);
             Assert.Equal(["hello", "world"], received);
-            Assert.Equal("world", context.GetLatest(SocketDataSourceContext.Received)!.Text);
+            Assert.Equal("world", context.GetLatest(LinkPoints.Received)!.Text);
 
-            var result = await context.InvokeAsync(SocketDataSourceContext.Send, new Dictionary<string, string> { ["value"] = "ping" });
+            var result = await context.InvokeAsync(LinkPoints.Send, new Dictionary<string, string> { ["value"] = "ping" });
             Assert.True(result.Success, result.Message);
             using var reader = new StreamReader(stream);
             Assert.Equal("ping", await ReadLineAsync(reader));
-            Assert.Equal("ping", context.GetLatest(SocketDataSourceContext.Sent)!.Text);
+            Assert.Equal("ping", context.GetLatest(LinkPoints.Sent)!.Text);
 
             // 토글로 끊으면 상대는 연결 종료를 본다.
             result = await context.InvokeAsync(LiveActions.Toggle, new Dictionary<string, string> { ["point"] = "connected" });
             Assert.True(result.Success, result.Message);
-            Assert.Equal(false, context.GetLatest(SocketDataSourceContext.Connected)!.Boolean);
+            Assert.Equal(false, context.GetLatest(LinkPoints.Connected)!.Boolean);
             Assert.Equal("<closed>", await ReadLineAsync(reader));
         }
         finally
@@ -147,18 +156,18 @@ public class SocketDataSourceTests
             var context = Create(new SocketDataSourceOption
             {
                 Port = ((IPEndPoint)listener.LocalEndpoint).Port,
-                LineEnding = SocketLineEnding.CrLf,
+                LineEnding = LinkLineEnding.CrLf,
             });
 
             var accept = listener.AcceptTcpClientAsync();
-            var result = await context.InvokeAsync(SocketDataSourceContext.Send, new Dictionary<string, string> { ["value"] = "once" });
+            var result = await context.InvokeAsync(LinkPoints.Send, new Dictionary<string, string> { ["value"] = "once" });
             Assert.True(result.Success, result.Message);
 
             using var server = await accept.WaitAsync(Timeout);
             using var reader = new StreamReader(server.GetStream());
             Assert.Equal("once", await ReadLineAsync(reader));
             Assert.Equal("<closed>", await ReadLineAsync(reader));
-            Assert.Equal(false, context.GetLatest(SocketDataSourceContext.Connected)!.Boolean);
+            Assert.Equal(false, context.GetLatest(LinkPoints.Connected)!.Boolean);
         }
         finally
         {
@@ -180,22 +189,22 @@ public class SocketDataSourceTests
 
         Assert.False(result.Success);
         Assert.Contains($":{port}", result.Message);
-        Assert.Equal(false, context.GetLatest(SocketDataSourceContext.Connected)!.Boolean);
-        Assert.Contains($":{port}", context.GetLatest(SocketDataSourceContext.Status)!.Text);
+        Assert.Equal(false, context.GetLatest(LinkPoints.Connected)!.Boolean);
+        Assert.Contains($":{port}", context.GetLatest(LinkPoints.Status)!.Text);
     }
 
     [Fact]
     public async Task Invalid_requests_fail_without_connecting()
     {
         var context = Create(new SocketDataSourceOption { Port = 0 });
-        var noAddress = await context.InvokeAsync(SocketDataSourceContext.Send, new Dictionary<string, string> { ["value"] = "x" });
+        var noAddress = await context.InvokeAsync(LinkPoints.Send, new Dictionary<string, string> { ["value"] = "x" });
         Assert.Equal("set host and port", noAddress.Message);
 
         var wrongPoint = await context.InvokeAsync(LiveActions.Set, new Dictionary<string, string> { ["point"] = "received", ["value"] = "1" });
         Assert.False(wrongPoint.Success);
 
-        var hex = Create(new SocketDataSourceOption { Port = 9, Format = SocketPayloadFormat.Hex });
-        var badHex = await hex.InvokeAsync(SocketDataSourceContext.Send, new Dictionary<string, string> { ["value"] = "zz" });
+        var hex = Create(new SocketDataSourceOption { Port = 9, Format = LinkPayloadFormat.Hex });
+        var badHex = await hex.InvokeAsync(LinkPoints.Send, new Dictionary<string, string> { ["value"] = "zz" });
         Assert.False(badHex.Success);
         Assert.Contains("hex", badHex.Message);
     }
@@ -209,13 +218,13 @@ public class SocketDataSourceTests
         {
             Protocol = SocketProtocol.Udp,
             Port = port,
-            Format = SocketPayloadFormat.Hex,
+            Format = LinkPayloadFormat.Hex,
         });
         var received = new ConcurrentQueue<string>();
-        using var subscription = context.Subscribe(SocketDataSourceContext.Received, u => received.Enqueue(u.Value.Text ?? ""));
-        await Until(() => context.GetLatest(SocketDataSourceContext.Connected)?.Boolean == true);
+        using var subscription = context.Subscribe(LinkPoints.Received, u => received.Enqueue(u.Value.Text ?? ""));
+        await Until(() => context.GetLatest(LinkPoints.Connected)?.Boolean == true);
 
-        var result = await context.InvokeAsync(SocketDataSourceContext.Send, new Dictionary<string, string> { ["value"] = "01 02" });
+        var result = await context.InvokeAsync(LinkPoints.Send, new Dictionary<string, string> { ["value"] = "01 02" });
         Assert.True(result.Success, result.Message);
         var datagram = await server.ReceiveAsync().WaitAsync(Timeout);
         Assert.Equal(new byte[] { 1, 2 }, datagram.Buffer);

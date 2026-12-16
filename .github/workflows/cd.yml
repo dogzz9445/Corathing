@@ -49,7 +49,7 @@ jobs:
     - name: Verify widget plugin is in publish output
       shell: pwsh
       run: |
-        $required = @('Corathing.Organizer.WPF.exe', 'Corathing.Widgets.Basics.dll', 'appsettings.json')
+        $required = @('Corathing.Organizer.WPF.exe', 'Corathing.Widgets.Basics.dll', 'appsettings.json', 'System.IO.Ports.dll')
         $missing = $required | Where-Object { -not (Test-Path (Join-Path 'publish' $_)) }
         if ($missing) { Write-Error "Missing in publish output: $($missing -join ', ')"; exit 1 }
 
