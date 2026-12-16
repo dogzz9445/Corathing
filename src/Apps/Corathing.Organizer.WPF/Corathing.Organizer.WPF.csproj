@@ -53,7 +53,7 @@
     1. BuildWidgetPackages : 참조 해석(ResolveAssemblyReferences) 전에 위젯 프로젝트를 먼저 빌드.
        - 예전엔 BeforeTargets="Build" 라서 컴파일이 끝난 뒤에야 실행됐고, 솔루션 빌드 순서에 우연히 기대고 있었다.
        - publish 의 RuntimeIdentifier/SelfContained 가 상속되면 출력 경로가 달라져 HintPath 가 깨지므로 제거한다.
-    2. CopyWidgetPackages / PublishWidgetPackages : 위젯 출력 폴더 전체(DLL + WebView2 등 의존성 + Monaco 자산)를
+    2. CopyWidgetPackages / PublishWidgetPackages : 위젯 출력 폴더 전체(DLL + WebView2 등 의존성)를
        앱 출력/게시 폴더로 복사. Reference 의 Private=false 라서 이 단계가 없으면 런타임에 DLL 이 없다.
   -->
   <PropertyGroup>

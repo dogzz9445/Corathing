@@ -97,12 +97,18 @@ public partial class WorkflowContext : ObservableObject
         {
             if (!appStateService.TryGetWidget(widgetStateId, out var widgetState))
             {
-                // TODO:
-                // Change Exception Type
-                throw new Exception();
+                Debug.WriteLine($"[Workflow {workflowState.Id}] widget {widgetStateId} is missing in the state file; skipped.");
+                continue;
             }
 
-            var widgetContext = packageService.CreateWidgetContext(widgetState.CoreSettings.TypeName, widgetState);
+            // 위젯 패키지가 없거나(플러그인 제거, 예: 예전에 쓰던 Monaco 위젯) 타입 이름이 바뀐 경우
+            // 앱 전체가 죽지 않도록 건너뛴다. 상태는 파일에 그대로 남아 패키지가 돌아오면 다시 보인다.
+            var widgetContext = packageService.CreateWidgetContext(widgetState.CoreSettings?.TypeName, widgetState);
+            if (widgetContext == null)
+            {
+                Debug.WriteLine($"[Workflow {workflowState.Id}] widget type '{widgetState.CoreSettings?.TypeName}' is not loaded; skipped.");
+                continue;
+            }
             widgetContext.EditMode = EditMode;
             appStateService.UpdateWidget(widgetContext.State);
             Widgets.Add(widgetContext);

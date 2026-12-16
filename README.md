@@ -114,7 +114,7 @@ Corathing/
 
 | 이름 | 타깃 | 설명 |
 | --- | --- | --- |
-| [Corathing.Widgets.Basics](src/Widgets/Corathing.Widgets.Basics/) | net10.0-windows | 기본 위젯(Calendar, Commander, Monaco, Note, Opener, Timer, ToDoList, WebPage, WebQuery)과 데이터소스(ExecutableApp, FileStorage, ToDo, WebSession 등) 레퍼런스 구현 |
+| [Corathing.Widgets.Basics](src/Widgets/Corathing.Widgets.Basics/) | net10.0-windows | 기본 위젯(Calendar, Commander, Note, Opener, Timer, ToDoList, WebPage, WebQuery)과 데이터소스(ExecutableApp, FileStorage, ToDo, WebSession 등) 레퍼런스 구현 |
 
 ### Samples (`src/Samples/`)
 
