@@ -79,6 +79,21 @@ Organizer → Organizer.WPF       패키지·데이터소스 서비스 / 실행 
 - 위젯과 그 설정은 MVVM(CommunityToolkit.Mvvm)으로 묶는다. 위젯 화면 값이 바뀌면 `SaveState()` → `IAppStateService.UpdateWidget()` → 파일 저장으로 흐른다.
   옵션은 `CustomSettingsContext` 가 화면 ↔ 옵션 객체 양방향을 맡는다.
 
+### 데이터소스의 두 가지 쓰임
+
+데이터소스는 상태 파일에 저장되고 Guid(매니페스트에서는 `@key`)로 여러 위젯이 같이 가리키는, 앱 안의 공유 객체다. 지금 두 가지로 쓴다.
+
+- **공유 저장소** — 데이터를 들고 있다가 위젯들이 읽고 쓴다. 예: 할 일 목록([ToDoDataSourceContext](../src/Widgets/Corathing.Widgets.Basics/DataSources/ToDos/ToDoDataSourceContext.cs)).
+- **공유 측정기** — 값을 주기적으로 재서 구독한 위젯들에게 나눠 준다. 예: 시스템 지표([SystemMetricsDataSourceContext](../src/Widgets/Corathing.Widgets.Basics/DataSources/SystemMetrics/SystemMetricsDataSourceContext.cs)).
+  첫 구독에 측정을 시작하고 마지막 구독이 끝나면 멈춘다. 위젯은 뷰가 화면에 붙어 있는 동안만 구독한다(D-19).
+
+왜 이렇게 했나:
+
+- 시스템 리소스 위젯을 여러 개 띄워도 측정은 한 번만 하고, 측정 간격·이력 길이는 데이터소스 한곳에서 정한다.
+- 위젯에는 "보이는 동안" 을 알리는 수명주기가 없고, 설정 창의 미리보기 위젯은 Destroy 되지 않는다. 그래서 구독을 `OnCreate`/`OnDestroy` 가 아니라 뷰의 Loaded/Unloaded 에 묶었다.
+- 측정기 계약(구독, 최근 값, 이력)은 아직 시스템 지표 한 곳에만 있다. 예가 하나뿐일 때 일반화하면 모양을 잘못 잡기 쉬워서, 두 번째 측정기가 생길 때 Contracts 로 옮긴다(백로그).
+- 시스템 지표는 Win32 API(`GetSystemTimes`, `GlobalMemoryStatusEx`)와 .NET 기본 API(`DriveInfo`, `NetworkInterface`)만 쓴다(D-18). 계산 부분은 Windows 에 의존하지 않는 파일로 나눠 리눅스 테스트에서도 검증한다.
+
 ## 5. 상태와 저장
 
 ### 어떻게 동작하나
@@ -209,3 +224,5 @@ AI 의 작업 흐름은 이렇다: 카탈로그 읽기 → (고칠 때는 현재
 | D-15 | 2026-12-16 | 로드되지 않은 위젯 타입은 건너뛰고 상태는 보존 | 플러그인 하나 때문에 앱 전체가 죽지 않게 | 시작 실패, 상태에서 삭제 | 유지 |
 | D-16 | 2026-12-16 | Monaco 코드 에디터 위젯 제거 | 넣으려던 기능을 접음. 13MB 자산 제거 | 유지·확장 | 유지 |
 | D-17 | 2026-12-16 | 코드가 명세, 설계 기준도 코드. 백로그는 추가만, 백서는 코드에 맞춰 결정 중심으로 | 문서가 코드와 어긋나는 걸 막고, 지난 결정과 할 일의 이력을 남김 | todo/roadmap/milestones/주요요소/설계 문서 분산 | 유지 |
+| D-18 | 2026-12-16 | 시스템 지표는 추가 패키지·관리자 권한 없이 Win32/.NET 기본 API 로. 온도·GPU 는 다루지 않음 | 플러그인 의존을 늘리지 않고 누구나 바로 쓰게 | PerformanceCounter 패키지, LibreHardwareMonitor | 유지 |
+| D-19 | 2026-12-16 | 실시간 값은 데이터소스가 재서 구독자에게 나눠 줌(참조 카운트로 시작/정지). 위젯은 뷰가 화면에 붙어 있는 동안만 구독 | 위젯이 여럿이어도 측정은 한 번. 미리보기 위젯이 측정을 붙잡지 않게 | 위젯마다 타이머, `OnCreate`/`OnDestroy` 에서 구독 | 임시 — 계약은 Contracts 로 일반화 예정(백로그) |

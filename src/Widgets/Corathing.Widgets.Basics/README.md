@@ -8,4 +8,5 @@
 - To do list
 - Web Query
 - Web Page
+- System Monitor (시스템 리소스)
 - 
