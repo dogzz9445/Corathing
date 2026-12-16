@@ -70,7 +70,8 @@ Organizer (Package/DataSource 서비스) → Organizer.WPF (DI, 뷰, 뷰모델)
 
 - **Context ↔ State 양방향 바인딩**: `OnCreate(state)` → `OnStateChanged(state)` → (UI 변경) → `SaveState()` → `IAppStateService.UpdateWidget()` → 디스크 JSON 반영.
 - **CustomSettings 이중 동기화**: `CustomSettingsContext` ([src/Shared/Corathing.Contracts/Bases/CustomSettingsContext.cs](src/Shared/Corathing.Contracts/Bases/CustomSettingsContext.cs)) 가 `OnContextChanged()` (뷰 → DTO) 와 `OnSettingsChanged(option)` (DTO → 뷰) 두 방향 훅을 제공. 위젯별 옵션(예: `OpenerOption`, `WebPageOption`) 이 `WidgetState.CustomSettings` 에 JSON으로 직렬화됨.
-- **DataSource ↔ Widget 연결**: 위젯은 필요 시 `IDataSourceService.GetOrFirstOrCreateDataSourceContext<T>()` 로 공유 DataSourceContext를 가져와 사용 (예: `OpenerWidget` ↔ `ExecutableAppDataSourceContext`, `ToDoListWidget` ↔ `ToDoDataSourceContext`).
+- **DataSource ↔ Widget 연결**: 위젯은 필요 시 `IDataSourceService.GetOrFirstOrCreateDataSourceContext<T>()` 로 공유 DataSourceContext를 가져와 사용 (예: `OpenerWidget` ↔ `ExecutableAppDataSourceContext`, `ToDoListWidget` ↔ `ToDoDataSourceContext`). 저장된 데이터소스는 `DataSourceService` 가 처음 조회될 때 상태 파일에서 복원합니다.
+- **없는 위젯 타입**: 상태 파일에 로드되지 않은 위젯 타입이 있으면 `WorkflowContext` 가 건너뜁니다 (상태는 보존).
 - **메시징**: `WeakReferenceMessenger.Default` 로 상태 변경 브로드캐스트 — `WidgetStateChangedMessage`, `DataSourceStateChangedMessage`, `CustomSettingsChangedMessage`, `PackageStateChangedMessage`.
 
 ### 새 위젯 추가 방법
@@ -120,9 +121,10 @@ Organizer (Package/DataSource 서비스) → Organizer.WPF (DI, 뷰, 뷰모델)
 
 대시보드 구성은 내부 JSON 을 직접 고치지 말고 레이아웃 매니페스트(`corathing.layout/v1`, YAML/JSON)로 다룹니다. 설계: [docs/design/ai-layout-manifest.md](docs/design/ai-layout-manifest.md), 스킬: [.claude/skills/corathing-layout/SKILL.md](.claude/skills/corathing-layout/SKILL.md).
 
-- 코드: [src/Shared/Corathing.Contracts.Utils/Manifests/](src/Shared/Corathing.Contracts.Utils/Manifests/) — `LayoutManifestConverter`(매니페스트 ⇄ 상태, 검증·자동 배치·진단), `LayoutManifestSerializer`(YAML/JSON), `WidgetCatalog`(위젯·옵션 JSON Schema), `WidgetTypeRegistry`(짧은 타입 키).
-- 명령줄: `Corathing.Organizer.WPF.exe --export-widget-catalog|--export-layout|--validate-layout|--import-layout <file> [--mode replace|merge]` ([LayoutCommandLine.cs](src/Apps/Corathing.Organizer.WPF/Services/LayoutCommandLine.cs)). 창 없이 실행 후 종료.
-- 위젯 옵션은 public 속성으로 두고, 데이터소스 Guid 옵션에는 `[ReferenceCoraDataSourceProperty]` 를 붙이세요 (카탈로그에 노출됨).
+- 내부 저장 파일은 JSON 그대로 두고, YAML 은 작성용(매니페스트·카탈로그) 기본 포맷으로 씁니다. 이유는 설계 문서 3장.
+- 코드: [src/Shared/Corathing.Contracts.Utils/Manifests/](src/Shared/Corathing.Contracts.Utils/Manifests/) — `LayoutManifestConverter`(매니페스트 ⇄ 상태, 검증·자동 배치·데이터소스 `@key`·진단), `LayoutManifestSerializer`(YAML/JSON), `WidgetCatalog`(위젯·데이터소스·옵션 JSON Schema), `LayoutSchema`(매니페스트 전체 JSON Schema), `LayoutPreview`(배치 글자 격자), `WidgetTypeRegistry`/`DataSourceTypeRegistry`(짧은 타입 키).
+- 명령줄: `Corathing.Organizer.WPF.exe --export-widget-catalog|--export-layout-schema|--export-layout|--validate-layout|--import-layout <file|-> [--mode replace|merge]` ([LayoutCommandLine.cs](src/Apps/Corathing.Organizer.WPF/Services/LayoutCommandLine.cs)). 창 없이 실행 후 종료. `-` 는 표준 입출력.
+- 위젯 옵션은 public 속성으로 두고, 데이터소스 Guid 옵션에는 `[ReferenceCoraDataSourceProperty]` 를 붙이세요 (카탈로그에 노출되고 `@key` 참조·타입 검사가 됨).
 
 ### 상태 영속화
 

@@ -12,6 +12,7 @@ namespace Corathing.Contracts.Utils.Manifests;
 /// - Guid 불필요 (id 는 선택, 있으면 유지)
 /// - 위젯 타입은 짧은 키("Opener") 사용, 위치/크기 생략 시 자동 배치
 /// - 위젯 옵션은 카탈로그의 JSON Schema 를 따르는 자유 객체
+/// - 데이터소스는 최상위 dataSources 에 key 로 선언하고, 위젯 옵션에서 "@key" 로 참조
 /// 로 구성되며 <see cref="LayoutManifestConverter"/> 가 내부 상태와 양방향 변환한다.
 /// 자세한 설계는 docs/design/ai-layout-manifest.md 참고.
 /// </summary>
@@ -22,7 +23,31 @@ public sealed class LayoutManifest
     /// <summary>포맷 버전. 생략 시 v1 로 간주.</summary>
     public string? ApiVersion { get; set; } = CurrentApiVersion;
 
+    /// <summary>
+    /// 위젯이 공유하는 데이터소스 선언 (할 일 목록, 웹 세션 등). 데이터소스는 프로젝트와 무관하게 전역이다.
+    /// 위젯 옵션 중 카탈로그의 dataSourceReferences 에 나온 속성에 "@key" 를 쓰면 여기 선언한 데이터소스를 가리킨다.
+    /// </summary>
+    public List<DataSourceManifest>? DataSources { get; set; }
+
     public List<ProjectManifest> Projects { get; set; } = new();
+}
+
+public sealed class DataSourceManifest
+{
+    /// <summary>매니페스트 안에서만 쓰는 이름. 위젯 옵션에서 "@key" 로 참조한다. 영문자로 시작, 영문/숫자/_/- .</summary>
+    public string Key { get; set; } = "";
+
+    /// <summary>기존 데이터소스를 유지/교체할 때만 지정 (export 시 채워짐). 같은 id 가 있으면 교체, 없으면 추가.</summary>
+    public Guid? Id { get; set; }
+
+    /// <summary>데이터소스 타입. 카탈로그 dataSources 의 type (예: "ToDo") 또는 전체 타입 이름.</summary>
+    public string Type { get; set; } = "";
+
+    /// <summary>표시 이름. 생략 시 데이터소스 기본 제목.</summary>
+    public string? Title { get; set; }
+
+    /// <summary>데이터소스 옵션. 형태는 카탈로그의 optionsSchema 를 따른다.</summary>
+    public JsonObject? Options { get; set; }
 }
 
 public sealed class ProjectManifest

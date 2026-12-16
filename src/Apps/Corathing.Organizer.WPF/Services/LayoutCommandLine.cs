@@ -12,10 +12,13 @@ namespace Corathing.Organizer.WPF.Services;
 /// <summary>
 /// AI/스킬/스크립트가 GUI 없이 대시보드 구성을 다룰 수 있게 하는 명령줄 진입점.
 ///
-///   Corathing.Organizer.WPF.exe --export-widget-catalog catalog.json
+///   Corathing.Organizer.WPF.exe --export-widget-catalog catalog.yaml      (.json 이면 JSON)
+///   Corathing.Organizer.WPF.exe --export-layout-schema corathing-layout.schema.json
 ///   Corathing.Organizer.WPF.exe --export-layout layout.yaml
-///   Corathing.Organizer.WPF.exe --validate-layout layout.yaml
+///   Corathing.Organizer.WPF.exe --validate-layout layout.yaml              (배치 미리보기 출력)
 ///   Corathing.Organizer.WPF.exe --import-layout layout.yaml [--mode replace|merge]
+///
+/// 파일 경로 대신 '-' 를 주면 표준 입력/출력을 쓴다 (출력은 YAML). 임시 파일 없이 파이프로 주고받을 수 있다.
 ///
 /// 종료 코드: 0 성공, 1 매니페스트 오류(진단 출력), 2 사용법 오류, 3 앱이 실행 중이라 import 불가, 4 예기치 못한 오류.
 /// 진단은 표준 출력에 "error: projects[0].workflows[1].widgets[2].type: ..." 형식으로 한 줄씩 나온다.
@@ -29,7 +32,9 @@ public sealed class LayoutCommandLine
     public const int ExitAppRunning = 3;
     public const int ExitUnexpected = 4;
 
-    private enum Command { None, ExportCatalog, ExportLayout, ValidateLayout, ImportLayout }
+    private enum Command { None, ExportCatalog, ExportSchema, ExportLayout, ValidateLayout, ImportLayout }
+
+    private const string StdStream = "-";
 
     private readonly Command _command;
     private readonly string? _path;
@@ -44,6 +49,7 @@ public sealed class LayoutCommandLine
             Command command = arg switch
             {
                 "--export-widget-catalog" => Command.ExportCatalog,
+                "--export-layout-schema" => Command.ExportSchema,
                 "--export-layout" => Command.ExportLayout,
                 "--validate-layout" => Command.ValidateLayout,
                 "--import-layout" => Command.ImportLayout,
@@ -60,7 +66,7 @@ public sealed class LayoutCommandLine
                 _command = command;
                 if (i + 1 >= args.Length || args[i + 1].StartsWith("--"))
                 {
-                    _usageError = $"{args[i]} needs a file path.";
+                    _usageError = $"{args[i]} needs a file path (or '-' for standard input/output).";
                     return;
                 }
                 _path = args[++i];
@@ -100,38 +106,51 @@ public sealed class LayoutCommandLine
             var packageService = services.GetRequiredService<IPackageService>();
             var appStateService = services.GetRequiredService<IAppStateService>();
             var registry = new WidgetTypeRegistry(packageService.GetAvailableWidgets());
+            var dataSources = new DataSourceTypeRegistry(packageService.GetAvailableDataSources());
             var converter = new LayoutManifestConverter(
                 registry,
-                info => packageService.GetPackageReferenceState(info.WidgetContextType.Assembly));
+                dataSources,
+                assembly => packageService.GetPackageReferenceState(assembly));
 
             switch (_command)
             {
                 case Command.ExportCatalog:
-                    await File.WriteAllTextAsync(_path!, WidgetCatalog.ToJson(registry), Encoding.UTF8);
-                    Console.WriteLine($"exported widget catalog: {Path.GetFullPath(_path!)}");
+                    await WriteOutputAsync("widget catalog", WidgetCatalog.Write(registry, dataSources, OutputFormat()));
+                    return ExitOk;
+
+                case Command.ExportSchema:
+                    await WriteOutputAsync("layout schema", LayoutSchema.ToJson(registry, dataSources));
                     return ExitOk;
 
                 case Command.ExportLayout:
                 {
                     var diagnostics = new List<LayoutDiagnostic>();
                     var manifest = converter.ToManifest(appStateService.GetAppDashboardState(), diagnostics);
-                    var format = LayoutManifestSerializer.DetectFormat(_path, "");
-                    await File.WriteAllTextAsync(_path!, LayoutManifestSerializer.Write(manifest, format), Encoding.UTF8);
-                    Print(diagnostics);
-                    Console.WriteLine($"exported layout: {Path.GetFullPath(_path!)}");
+                    // 같은 폴더에 --export-layout-schema 로 만든 스키마가 있으면 에디터가 쓰도록 연결한다.
+                    string? schema = null;
+                    if (_path != StdStream)
+                    {
+                        var folder = Path.GetDirectoryName(Path.GetFullPath(_path!)) ?? "";
+                        if (File.Exists(Path.Combine(folder, LayoutSchema.SchemaFileName)))
+                            schema = "./" + LayoutSchema.SchemaFileName;
+                    }
+                    Print(diagnostics, toError: _path == StdStream);
+                    await WriteOutputAsync("layout", LayoutManifestSerializer.Write(manifest, OutputFormat(), schema));
                     return ExitOk;
                 }
 
                 case Command.ValidateLayout:
                 case Command.ImportLayout:
                 {
-                    if (!File.Exists(_path))
+                    if (_path != StdStream && !File.Exists(_path))
                     {
                         Console.Error.WriteLine($"error: file not found: {_path}");
                         return ExitUsage;
                     }
 
-                    var content = await File.ReadAllTextAsync(_path!, Encoding.UTF8);
+                    var content = _path == StdStream
+                        ? await Console.In.ReadToEndAsync()
+                        : await File.ReadAllTextAsync(_path!, Encoding.UTF8);
                     var diagnostics = new List<LayoutDiagnostic>();
                     var manifest = LayoutManifestSerializer.Read(content, LayoutManifestSerializer.DetectFormat(_path, content), diagnostics);
                     if (manifest == null)
@@ -145,10 +164,12 @@ public sealed class LayoutCommandLine
                     if (result.HasErrors)
                         return ExitManifestErrors;
 
-                    var summary = $"{result.Projects.Count} project(s), {result.Workflows.Count} workflow(s), {result.Widgets.Count} widget(s)";
+                    var summary = $"{result.Projects.Count} project(s), {result.Workflows.Count} workflow(s), {result.Widgets.Count} widget(s), {result.DataSources.Count} data source(s)";
                     if (_command == Command.ValidateLayout)
                     {
                         Console.WriteLine($"valid: {summary}");
+                        Console.WriteLine();
+                        Console.Write(LayoutPreview.Render(result));
                         return ExitOk;
                     }
 
@@ -183,20 +204,39 @@ public sealed class LayoutCommandLine
         Console.Error.Flush();
     }
 
-    private static void Print(IEnumerable<LayoutDiagnostic> diagnostics)
+    /// <summary>파일 확장자로 포맷 결정. '-' 나 확장자 없음은 YAML (AI/사람이 읽기 쉽고 토큰이 적다).</summary>
+    private LayoutManifestFormat OutputFormat()
+        => _path == StdStream ? LayoutManifestFormat.Yaml : LayoutManifestSerializer.DetectFormat(_path, "");
+
+    private async Task WriteOutputAsync(string what, string content)
     {
+        if (_path == StdStream)
+        {
+            Console.Out.Write(content);
+            return;
+        }
+        await File.WriteAllTextAsync(_path!, content, new UTF8Encoding(false));
+        Console.WriteLine($"exported {what}: {Path.GetFullPath(_path!)}");
+    }
+
+    private static void Print(IEnumerable<LayoutDiagnostic> diagnostics, bool toError = false)
+    {
+        // 표준 출력으로 문서를 내보낼 때는 진단이 문서에 섞이지 않게 표준 오류로 보낸다.
+        var writer = toError ? Console.Error : Console.Out;
         foreach (var diagnostic in diagnostics)
-            Console.WriteLine(diagnostic.ToString());
+            writer.WriteLine(diagnostic.ToString());
     }
 
     private static void PrintUsage()
     {
         Console.Error.WriteLine("""
             usage:
-              --export-widget-catalog <catalog.json>
-              --export-layout <layout.yaml|layout.json>
-              --validate-layout <layout.yaml|layout.json>
-              --import-layout <layout.yaml|layout.json> [--mode replace|merge]
+              --export-widget-catalog <catalog.yaml|catalog.json|->
+              --export-layout-schema <corathing-layout.schema.json|->
+              --export-layout <layout.yaml|layout.json|->
+              --validate-layout <layout.yaml|layout.json|->
+              --import-layout <layout.yaml|layout.json|-> [--mode replace|merge]
+            '-' reads standard input / writes YAML to standard output.
             """);
     }
 

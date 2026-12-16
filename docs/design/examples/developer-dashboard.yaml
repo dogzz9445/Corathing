@@ -1,7 +1,14 @@
 # Corathing 레이아웃 매니페스트 예제
-# 검증:  Corathing.Organizer.WPF.exe --validate-layout developer-dashboard.yaml
+# 검증:  Corathing.Organizer.WPF.exe --validate-layout developer-dashboard.yaml   (진단 + 배치 미리보기)
 # 적용:  Corathing.Organizer.WPF.exe --import-layout developer-dashboard.yaml --mode merge
+# 에디터 자동완성: --export-layout-schema 로 만든 스키마를 같은 폴더에 두고, 아래 줄에서 바깥쪽 '#   ' 를 지운다
+#   # yaml-language-server: $schema=./corathing-layout.schema.json
 apiVersion: corathing.layout/v1
+dataSources:
+  # 위젯들이 공유하는 데이터소스. 위젯 옵션에서 "@key" 로 참조
+  - key: work
+    type: ToDo
+    title: Work
 projects:
   - name: Development
     selectedWorkflow: Daily
@@ -19,6 +26,7 @@ projects:
             height: 6
             options:
               isShowDone: false
+              toDoDataSourceId: "@work"
           - type: WebPage
             title: GitHub
             column: 4

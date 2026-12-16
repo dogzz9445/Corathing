@@ -72,11 +72,35 @@ public static class LayoutManifestSerializer
         }
     }
 
-    public static string Write(LayoutManifest manifest, LayoutManifestFormat format)
+    /// <summary>
+    /// 매니페스트를 문자열로 쓴다. YAML 이면 맨 위에 사용법 주석을 달고,
+    /// <paramref name="schemaReference"/> 를 주면 yaml-language-server 용 $schema 줄을 넣어 에디터 자동완성/검증이 되게 한다.
+    /// </summary>
+    public static string Write(LayoutManifest manifest, LayoutManifestFormat format, string? schemaReference = null)
     {
         ArgumentNullException.ThrowIfNull(manifest);
 
         var node = JsonSerializer.SerializeToNode(manifest, LayoutManifestConverter.JsonOptions)!;
+        string? header = null;
+        if (format == LayoutManifestFormat.Yaml)
+        {
+            header = $"""
+                Corathing layout ({LayoutManifest.CurrentApiVersion}). Edit, then check and apply:
+                  Corathing.Organizer.WPF.exe --validate-layout <this file>
+                  Corathing.Organizer.WPF.exe --import-layout <this file> --mode merge   (close the app first)
+                Widget/data source types and options: --export-widget-catalog catalog.yaml
+                """;
+            if (schemaReference != null)
+                header = $"yaml-language-server: $schema={schemaReference}\n" + header;
+        }
+        return WriteNode(node, format, header);
+    }
+
+    /// <summary>JSON 노드를 YAML 또는 JSON 으로 쓴다. header 는 YAML 에서만 '# ' 주석으로 맨 위에 붙는다.</summary>
+    public static string WriteNode(JsonNode node, LayoutManifestFormat format, string? header)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+
         if (format == LayoutManifestFormat.Json)
             return node.ToJsonString(LayoutManifestConverter.JsonOptions);
 
@@ -84,7 +108,12 @@ public static class LayoutManifestSerializer
             .WithQuotingNecessaryStrings()
             .DisableAliases()
             .Build();
-        return serializer.Serialize(JsonToPlain(node));
+        var yaml = serializer.Serialize(JsonToPlain(node));
+        if (string.IsNullOrWhiteSpace(header))
+            return yaml;
+
+        var comment = string.Join("\n", header.TrimEnd().Split('\n').Select(line => ("# " + line.TrimEnd('\r')).TrimEnd()));
+        return comment + "\n" + yaml;
     }
 
     #region YAML <-> JSON
@@ -159,14 +188,18 @@ public static class LayoutManifestSerializer
         => node switch
         {
             null => null,
-            JsonObject obj => obj.ToDictionary(p => p.Key, p => JsonToPlain(p.Value)),
+            // null 값 속성은 YAML 에서 생략 (읽기 쉽고 토큰이 적다. 읽을 때는 없는 것과 null 이 같다)
+            JsonObject obj => obj.Where(p => p.Value != null).ToDictionary(p => p.Key, p => JsonToPlain(p.Value)),
             JsonArray arr => arr.Select(JsonToPlain).ToList(),
             JsonValue value => value.GetValueKind() switch
             {
                 JsonValueKind.String => value.GetValue<string>(),
                 JsonValueKind.True => true,
                 JsonValueKind.False => false,
-                JsonValueKind.Number => value.TryGetValue<long>(out var l) ? l : value.GetValue<double>(),
+                // 메모리에서 만든 노드(int 등)와 파싱한 노드 모두 처리하도록 텍스트로 해석
+                JsonValueKind.Number => long.TryParse(value.ToJsonString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var l)
+                    ? l
+                    : double.Parse(value.ToJsonString(), CultureInfo.InvariantCulture),
                 _ => null,
             },
             _ => null,

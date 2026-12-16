@@ -43,11 +43,13 @@
 
 ## 6. AI 레이아웃 매니페스트 (v2 후보, 상세: docs/design/ai-layout-manifest.md)
 
-- [ ] `[EntryCoraWidget]` 에 명시적 안정 key
-- [ ] 매니페스트에서 데이터소스 선언 + `@key` 참조
+- [x] 매니페스트에서 데이터소스 선언 + `@key` 참조
+- [x] 매니페스트 전체 JSON Schema (`--export-layout-schema`), YAML 카탈로그, 표준 입출력(`-`), 배치 미리보기
+- [x] 데이터소스가 재시작 후 복원되지 않던 버그 수정
 - [ ] 실행 중 레이아웃 적용 (단일 인스턴스 파이프로 reload 요청)
+- [ ] `[EntryCoraWidget]` 에 명시적 안정 key
 - [ ] 앱 UI 에 레이아웃 내보내기/가져오기 메뉴
-- [ ] `WebQueryOption.Urls` 필드 → 속성 전환, customSettingsType 등록
+- [ ] WebQuery 위젯 구현 (현재 빈 스텁, 옵션 등록 안 됨)
 
 ## Done
 

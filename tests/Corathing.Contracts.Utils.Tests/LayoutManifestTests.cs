@@ -13,6 +13,16 @@ namespace Corathing.Contracts.Utils.Tests;
 public class LinkWidgetContext { }
 public class NoteWidgetViewModel { }
 
+// ---- 테스트용 가짜 데이터소스 ----
+public class TaskListDataSourceContext { }
+public class SessionDataSourceContext { }
+
+public class TaskListOption
+{
+    public List<string>? Items { get; set; }
+    public string? Color { get; set; }
+}
+
 public enum LinkKind { Files, Folders, Links }
 
 public class LinkOption
@@ -20,7 +30,7 @@ public class LinkOption
     public LinkKind Kind { get; set; } = LinkKind.Files;
     public List<string>? Links { get; set; }
 
-    [ReferenceCoraDataSourceProperty(typeof(object))]
+    [ReferenceCoraDataSourceProperty(typeof(TaskListDataSourceContext))]
     public Guid? AppDataSourceId { get; set; }
 }
 
@@ -55,8 +65,26 @@ public class LayoutManifestTests
         MaximumRowSpan = 16,
     };
 
-    private static LayoutManifestConverter CreateConverter()
-        => new(new WidgetTypeRegistry(new ICoraWidgetInfo[] { LinkInfo, NoteInfo }));
+    private static readonly CoraDataSourceInfo TaskListInfo = new()
+    {
+        DataSourceType = typeof(TaskListDataSourceContext),
+        OptionType = typeof(TaskListOption),
+        Name = "Task list",
+        DefaultTitle = "Tasks",
+    };
+
+    private static readonly CoraDataSourceInfo SessionInfo = new()
+    {
+        DataSourceType = typeof(SessionDataSourceContext),
+        Name = "Session",
+        DefaultTitle = "Session",
+    };
+
+    private static WidgetTypeRegistry Widgets => new(new ICoraWidgetInfo[] { LinkInfo, NoteInfo });
+
+    private static DataSourceTypeRegistry DataSources => new(new ICoraDataSourceInfo[] { TaskListInfo, SessionInfo });
+
+    private static LayoutManifestConverter CreateConverter() => new(Widgets, DataSources);
 
     private static LayoutManifest Read(string yaml)
     {
@@ -265,7 +293,7 @@ public class LayoutManifestTests
     [Fact]
     public void Catalog_describes_types_sizes_option_schema_and_data_source_references()
     {
-        var catalog = WidgetCatalog.Build(new WidgetTypeRegistry(new ICoraWidgetInfo[] { LinkInfo, NoteInfo }));
+        var catalog = WidgetCatalog.Build(Widgets, DataSources);
         var json = catalog.ToJsonString();
 
         var widgets = catalog["widgets"]!.AsArray();
@@ -276,6 +304,12 @@ public class LayoutManifestTests
         var kindSchema = link["optionsSchema"]!["properties"]!["kind"]!;
         Assert.Contains("Links", kindSchema.ToJsonString());
         Assert.Equal("appDataSourceId", (string)link["dataSourceReferences"]![0]!["option"]!);
+        Assert.Equal("TaskList", (string)link["dataSourceReferences"]![0]!["dataSourceTypes"]![0]!);
+        // 참조 옵션 스키마는 Guid 대신 "@key" 도 받는다.
+        Assert.Contains("@", (string)link["optionsSchema"]!["properties"]!["appDataSourceId"]!["pattern"]!);
+        var dataSources = catalog["dataSources"]!.AsArray();
+        Assert.Equal(new[] { "Session", "TaskList" }, dataSources.Select(d => (string)d!["type"]!));
+        Assert.NotNull(dataSources[1]!["optionsSchema"]!["properties"]!["items"]);
         Assert.Equal("Files", (string)link["defaultOptions"]!["kind"]!);
         Assert.Null(widgets[1]!["optionsSchema"]);
         Assert.Contains("corathing.layout/v1", json);
@@ -342,5 +376,172 @@ public class LayoutManifestTests
         Assert.Equal("Daily", daily.Name);
         Assert.Equal("Dark", daily.Widgets[1].Options!["independentTheme"]!.GetValue<string>());
         Assert.Equal(300, daily.Widgets[1].Options!["autoReloadInterval"]!.GetValue<int>());
+        Assert.Equal("work", manifest.DataSources![0].Key);
+        Assert.Equal("@work", daily.Widgets[0].Options!["toDoDataSourceId"]!.GetValue<string>());
+    }
+
+    private const string DataSourceYaml = """
+        dataSources:
+          - key: work
+            type: TaskList
+            title: Work tasks
+            options:
+              items: [ship, test]
+          - key: home
+            type: TaskList
+          - key: login
+            type: Session
+        projects:
+          - name: P
+            workflows:
+              - name: W
+                widgets:
+                  - type: Link
+                    options:
+                      appDataSourceId: "@work"
+                  - type: Link
+                    options:
+                      appDataSourceId: "@home"
+                  - type: Link
+        """;
+
+    [Fact]
+    public void Data_sources_are_declared_with_keys_and_referenced_with_at_key()
+    {
+        var result = CreateConverter().ToState(Read(DataSourceYaml));
+        Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics));
+
+        Assert.Equal(3, result.DataSources.Count);
+        var work = result.DataSources[0];
+        Assert.Equal(typeof(TaskListDataSourceContext).FullName, work.CoreSettings.TypeName);
+        Assert.Equal("Work tasks", work.CoreSettings.Title);
+        Assert.Equal(new[] { "ship", "test" }, Assert.IsType<TaskListOption>(work.CustomSettigns).Items);
+        Assert.Equal("Tasks", result.DataSources[1].CoreSettings.Title); // 기본 제목
+        Assert.Null(result.DataSources[2].CustomSettigns); // 옵션 없는 타입
+
+        var links = result.Widgets.Select(w => Assert.IsType<LinkOption>(w.CustomSettings)).ToList();
+        Assert.Equal(work.Id, links[0].AppDataSourceId);
+        Assert.Equal(result.DataSources[1].Id, links[1].AppDataSourceId);
+        Assert.Null(links[2].AppDataSourceId);
+
+        // 적용: 같은 id 는 교체, 선언 안 된 기존 데이터소스는 유지
+        var dashboard = new AppDashboardState();
+        var untouched = new DataSourceState { Id = Guid.NewGuid() };
+        dashboard.DataSources.Add(untouched);
+        dashboard.DataSources.Add(new DataSourceState { Id = work.Id, CoreSettings = new() { Title = "old" } });
+        result.ApplyTo(dashboard, LayoutImportMode.Replace);
+        Assert.Equal(4, dashboard.DataSources.Count);
+        Assert.Equal("Work tasks", dashboard.CachedDataSources[work.Id].CoreSettings.Title);
+        Assert.True(dashboard.CachedDataSources.ContainsKey(untouched.Id));
+    }
+
+    [Fact]
+    public void Data_source_reference_problems_are_diagnostics()
+    {
+        const string yaml = """
+            dataSources:
+              - key: login
+                type: Session
+              - key: login
+                type: TaskList
+              - key: 9bad
+                type: TaskList
+              - key: list
+                type: TaskLst
+            projects:
+              - name: P
+                workflows:
+                  - name: W
+                    widgets:
+                      - type: Link
+                        options:
+                          appDataSourceId: "@missing"
+                      - type: Link
+                        options:
+                          appDataSourceId: "@login"
+            """;
+        var result = CreateConverter().ToState(Read(yaml));
+        var errors = result.Diagnostics.Where(d => d.Severity == LayoutDiagnosticSeverity.Error).ToList();
+        var w = "projects[0].workflows[0].widgets";
+
+        Assert.Contains(errors, d => d.Path == "dataSources[1].key" && d.Message.Contains("duplicate"));
+        Assert.Contains(errors, d => d.Path == "dataSources[2].key");
+        Assert.Contains(errors, d => d.Path == "dataSources[3].type" && d.Message.Contains("Did you mean 'TaskList'"));
+        Assert.Contains(errors, d => d.Path == $"{w}[0].options.appDataSourceId" && d.Message.Contains("@login"));
+        Assert.Contains(errors, d => d.Path == $"{w}[1].options.appDataSourceId" && d.Message.Contains("needs TaskList"));
+    }
+
+    [Fact]
+    public void Export_writes_referenced_data_sources_with_keys_and_round_trips()
+    {
+        var converter = CreateConverter();
+        var dashboard = new AppDashboardState();
+        converter.ToState(Read(DataSourceYaml)).ApplyTo(dashboard, LayoutImportMode.Replace);
+        // 저장 파일에서 읽은 것처럼 옵션을 JsonElement 로
+        foreach (var dataSource in dashboard.DataSources.Where(d => d.CustomSettigns != null))
+            dataSource.CustomSettigns = JsonSerializer.SerializeToElement(dataSource.CustomSettigns);
+        foreach (var widget in dashboard.Widgets)
+            widget.CustomSettings = JsonSerializer.SerializeToElement(widget.CustomSettings);
+
+        var diagnostics = new List<LayoutDiagnostic>();
+        var manifest = converter.ToManifest(dashboard, diagnostics);
+        Assert.Empty(diagnostics);
+
+        // Session 데이터소스는 아무 위젯도 가리키지 않으므로 내보내지 않는다.
+        // 키는 영문 제목에서 만든다 ("Work tasks" → workTasks, 기본 제목 "Tasks" → tasks)
+        Assert.Equal(new[] { "workTasks", "tasks" }, manifest.DataSources!.Select(d => d.Key));
+        Assert.Equal("TaskList", manifest.DataSources![0].Type);
+        Assert.Equal("ship", manifest.DataSources![0].Options!["items"]![0]!.GetValue<string>());
+        var widgets = manifest.Projects[0].Workflows[0].Widgets;
+        Assert.Equal("@workTasks", widgets[0].Options!["appDataSourceId"]!.GetValue<string>());
+        Assert.Equal("@tasks", widgets[1].Options!["appDataSourceId"]!.GetValue<string>());
+
+        var yaml = LayoutManifestSerializer.Write(manifest, LayoutManifestFormat.Yaml, "./corathing-layout.schema.json");
+        Assert.StartsWith("# yaml-language-server: $schema=./corathing-layout.schema.json", yaml);
+        var again = converter.ToState(Read(yaml));
+        Assert.False(again.HasErrors, string.Join("\n", again.Diagnostics));
+        Assert.Equal(manifest.DataSources!.Select(d => d.Id), again.DataSources.Select(d => (Guid?)d.Id));
+        Assert.Equal(again.DataSources[0].Id, Assert.IsType<LinkOption>(again.Widgets[0].CustomSettings).AppDataSourceId);
+    }
+
+    [Fact]
+    public void Preview_draws_grid_with_labels_and_auto_placement()
+    {
+        var result = CreateConverter().ToState(Read(SampleYaml));
+        var preview = LayoutPreview.Render(result);
+
+        Assert.Contains("Work / Daily  (12 columns, 8 visible rows)", preview);
+        Assert.Contains("   0 AAAAAABBCC..", preview);
+        Assert.Contains("A Link \"Repos\"  col 0, row 0, 6x2", preview);
+        Assert.Contains("B Note \"Note\"  col 6, row 0, 2x2 (auto)", preview);
+        Assert.DoesNotContain("A Link \"Repos\"  col 0, row 0, 6x2 (auto)", preview);
+    }
+
+    [Fact]
+    public void Layout_schema_lists_types_and_selects_options_by_type()
+    {
+        var schema = LayoutSchema.Build(Widgets, DataSources);
+        var widget = schema["$defs"]!["widget"]!;
+
+        var typeEnum = widget["properties"]!["type"]!["anyOf"]![0]!["enum"]!.AsArray().Select(n => (string)n!);
+        Assert.Equal(new[] { "Link", "Note" }, typeEnum);
+
+        var linkRule = widget["allOf"]!.AsArray().Single(r => r!["if"]!["properties"]!["type"]!["enum"]![0]!.GetValue<string>() == "Link")!;
+        Assert.NotNull(linkRule["then"]!["properties"]!["options"]!["properties"]!["kind"]);
+        var noteRule = widget["allOf"]!.AsArray().Single(r => r!["if"]!["properties"]!["type"]!["enum"]![0]!.GetValue<string>() == "Note")!;
+        Assert.Equal(0, (int)noteRule["then"]!["properties"]!["options"]!["maxProperties"]!);
+
+        Assert.Contains("TaskList", schema["$defs"]!["dataSource"]!.ToJsonString());
+        JsonDocument.Parse(LayoutSchema.ToJson(Widgets, DataSources)); // 유효한 JSON
+    }
+
+    [Fact]
+    public void Catalog_can_be_written_as_yaml()
+    {
+        var yaml = WidgetCatalog.Write(Widgets, DataSources, LayoutManifestFormat.Yaml);
+        Assert.StartsWith("# Corathing widget catalog", yaml);
+        Assert.Contains("- type: Link", yaml);
+        Assert.Contains("apiVersion: corathing.catalog/v1", yaml);
+        Assert.True(yaml.Length < WidgetCatalog.ToJson(Widgets, DataSources).Length);
     }
 }

@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 
+using Corathing.Contracts.Attributes;
 using Corathing.Contracts.Bases;
 using Corathing.Contracts.Configurations;
 using Corathing.Contracts.Entries;
@@ -26,12 +27,20 @@ public sealed class LayoutImportResult
     public List<ProjectState> Projects { get; } = new();
     public List<WorkflowState> Workflows { get; } = new();
     public List<WidgetState> Widgets { get; } = new();
+    public List<DataSourceState> DataSources { get; } = new();
     public List<LayoutDiagnostic> Diagnostics { get; } = new();
+
+    /// <summary>위젯 Id → 매니페스트에 쓰인(또는 선호) 타입 키. 미리보기/요약용.</summary>
+    public Dictionary<Guid, string> WidgetTypeKeys { get; } = new();
+
+    /// <summary>자동 배치된 위젯 Id.</summary>
+    public HashSet<Guid> AutoPlacedWidgets { get; } = new();
 
     public bool HasErrors => Diagnostics.Any(d => d.Severity == LayoutDiagnosticSeverity.Error);
 
     /// <summary>
-    /// 변환된 상태를 대시보드 상태에 적용한다. 데이터소스는 건드리지 않는다.
+    /// 변환된 상태를 대시보드 상태에 적용한다.
+    /// 데이터소스는 모드와 관계없이 선언된 것만 같은 id 끼리 교체/추가하고, 선언되지 않은 기존 데이터소스는 그대로 둔다.
     /// </summary>
     public void ApplyTo(AppDashboardState dashboard, LayoutImportMode mode)
     {
@@ -65,6 +74,11 @@ public sealed class LayoutImportResult
         dashboard.Workflows.AddRange(Workflows);
         dashboard.Widgets.AddRange(Widgets);
 
+        dashboard.DataSources ??= new List<DataSourceState>();
+        var declaredIds = DataSources.Select(d => d.Id).ToHashSet();
+        dashboard.DataSources.RemoveAll(d => d != null && declaredIds.Contains(d.Id));
+        dashboard.DataSources.AddRange(DataSources);
+
         if (mode == LayoutImportMode.Replace || dashboard.SelectedProjectId == null
             || dashboard.Projects.All(p => p.Id != dashboard.SelectedProjectId))
         {
@@ -92,14 +106,22 @@ public sealed class LayoutManifestConverter
     /// </summary>
     public static JsonSerializerOptions JsonOptions { get; } = CreateJsonOptions();
 
-    private readonly WidgetTypeRegistry _registry;
-    private readonly Func<ICoraWidgetInfo, PackageReferenceState?> _packageReferenceProvider;
+    private static readonly Regex DataSourceKeyRegex = new("^[A-Za-z][A-Za-z0-9_-]*$", RegexOptions.Compiled);
 
+    private readonly WidgetTypeRegistry _registry;
+    private readonly DataSourceTypeRegistry _dataSources;
+    private readonly Func<Assembly, PackageReferenceState?> _packageReferenceProvider;
+
+    /// <param name="registry">로드된 위젯 타입.</param>
+    /// <param name="dataSources">로드된 데이터소스 타입. 생략하면 매니페스트에서 데이터소스를 선언할 수 없다.</param>
+    /// <param name="packageReferenceProvider">어셈블리 → 패키지 참조 정보. 생략하면 어셈블리 이름/버전으로 만든다.</param>
     public LayoutManifestConverter(
         WidgetTypeRegistry registry,
-        Func<ICoraWidgetInfo, PackageReferenceState?>? packageReferenceProvider = null)
+        DataSourceTypeRegistry? dataSources = null,
+        Func<Assembly, PackageReferenceState?>? packageReferenceProvider = null)
     {
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+        _dataSources = dataSources ?? DataSourceTypeRegistry.Empty;
         _packageReferenceProvider = packageReferenceProvider ?? DefaultPackageReference;
     }
 
@@ -119,13 +141,13 @@ public sealed class LayoutManifestConverter
         return options;
     }
 
-    private static PackageReferenceState DefaultPackageReference(ICoraWidgetInfo info)
+    private static PackageReferenceState DefaultPackageReference(Assembly assembly)
     {
-        var name = info.WidgetContextType.Assembly.GetName();
+        var name = assembly.GetName();
         return new PackageReferenceState
         {
             PackageId = null,
-            PackageTitle = info.CoraPackageInfo?.Name ?? name.Name ?? "",
+            PackageTitle = name.Name ?? "",
             AssemblyName = name.Name ?? "",
             AssemblyVersion = name.Version?.ToString() ?? "",
         };
@@ -146,6 +168,8 @@ public sealed class LayoutManifestConverter
             return result;
         }
 
+        var dataSourceKeys = ConvertDataSources(result, usedIds, manifest.DataSources);
+
         if (manifest.Projects.Count == 0)
             Warning(result, "projects", "no projects. Applying in Replace mode leaves the dashboard empty.");
 
@@ -163,7 +187,7 @@ public sealed class LayoutManifestConverter
 
             for (int w = 0; w < projectManifest.Workflows.Count; w++)
             {
-                var workflow = ConvertWorkflow(result, usedIds, projectManifest.Workflows[w], $"{projectPath}.workflows[{w}]");
+                var workflow = ConvertWorkflow(result, usedIds, dataSourceKeys, projectManifest.Workflows[w], $"{projectPath}.workflows[{w}]");
                 project.WorkflowIds.Add(workflow.Id);
 
                 if (projectManifest.SelectedWorkflow != null
@@ -183,7 +207,55 @@ public sealed class LayoutManifestConverter
         return result;
     }
 
-    private WorkflowState ConvertWorkflow(LayoutImportResult result, HashSet<Guid> usedIds, WorkflowManifest manifest, string path)
+    private Dictionary<string, DataSourceState> ConvertDataSources(LayoutImportResult result, HashSet<Guid> usedIds, List<DataSourceManifest>? manifests)
+    {
+        var byKey = new Dictionary<string, DataSourceState>(StringComparer.OrdinalIgnoreCase);
+        if (manifests == null)
+            return byKey;
+
+        for (int i = 0; i < manifests.Count; i++)
+        {
+            var manifest = manifests[i];
+            var path = $"dataSources[{i}]";
+
+            var key = manifest.Key?.Trim() ?? "";
+            if (!DataSourceKeyRegex.IsMatch(key))
+            {
+                Error(result, $"{path}.key", $"'{manifest.Key}' is not a valid key. Start with a letter and use letters, digits, '_' or '-'.");
+                continue;
+            }
+            if (byKey.ContainsKey(key))
+            {
+                Error(result, $"{path}.key", $"duplicate data source key '{key}'.");
+                continue;
+            }
+            if (!_dataSources.TryResolve(manifest.Type, out var info, out var typeError) || info == null)
+            {
+                Error(result, $"{path}.type", typeError ?? "unknown data source type.");
+                continue;
+            }
+
+            var state = new DataSourceState
+            {
+                Id = TakeId(result, usedIds, manifest.Id, $"{path}.id"),
+                PackageReference = _packageReferenceProvider(info.DataSourceType.Assembly) ?? DefaultPackageReference(info.DataSourceType.Assembly),
+                CoreSettings = new DataSourceCoreState
+                {
+                    TypeName = info.DataSourceType.FullName,
+                    Title = manifest.Title ?? info.DefaultTitle ?? info.Name ?? key,
+                    IsDependentOnWidget = false,
+                    DependencyWidget = null,
+                },
+                CustomSettigns = ConvertOptions(result, info.OptionType, manifest.Options, $"{path}.options",
+                    DataSourceTypeRegistry.GetShortKey(info.DataSourceType)),
+            };
+            byKey[key] = state;
+            result.DataSources.Add(state);
+        }
+        return byKey;
+    }
+
+    private WorkflowState ConvertWorkflow(LayoutImportResult result, HashSet<Guid> usedIds, Dictionary<string, DataSourceState> dataSourceKeys, WorkflowManifest manifest, string path)
     {
         var columns = manifest.Columns ?? DefaultColumns;
         if (columns < 1 || columns > 64)
@@ -215,7 +287,7 @@ public sealed class LayoutManifestConverter
         {
             var widgetPath = $"{path}.widgets[{i}]";
             var widgetManifest = manifest.Widgets[i];
-            var widget = ConvertWidget(result, usedIds, widgetManifest, widgetPath, columns);
+            var widget = ConvertWidget(result, usedIds, dataSourceKeys, widgetManifest, widgetPath, columns);
             if (widget == null)
                 continue;
 
@@ -278,6 +350,7 @@ public sealed class LayoutManifestConverter
                         foreach (var cell in Cells(core))
                             grid.Add(cell);
                         placed = true;
+                        result.AutoPlacedWidgets.Add(widget.Id);
                     }
                 }
             }
@@ -296,7 +369,7 @@ public sealed class LayoutManifestConverter
         return workflow;
     }
 
-    private WidgetState? ConvertWidget(LayoutImportResult result, HashSet<Guid> usedIds, WidgetManifest manifest, string path, int columns)
+    private WidgetState? ConvertWidget(LayoutImportResult result, HashSet<Guid> usedIds, Dictionary<string, DataSourceState> dataSourceKeys, WidgetManifest manifest, string path, int columns)
     {
         if (!_registry.TryResolve(manifest.Type, out var info, out var typeError) || info == null)
         {
@@ -321,7 +394,7 @@ public sealed class LayoutManifestConverter
         var state = new WidgetState
         {
             Id = TakeId(result, usedIds, manifest.Id, $"{path}.id"),
-            PackageReference = _packageReferenceProvider(info) ?? DefaultPackageReference(info),
+            PackageReference = _packageReferenceProvider(info.WidgetContextType.Assembly) ?? DefaultPackageReference(info.WidgetContextType.Assembly),
             CoreSettings = new WidgetCoreState
             {
                 TypeName = info.WidgetContextType.FullName!,
@@ -335,18 +408,70 @@ public sealed class LayoutManifestConverter
                 BackgroundColor = background ?? "#FFFFFF",
                 Tags = manifest.Tags ?? "",
             },
-            CustomSettings = ConvertOptions(result, info, manifest.Options, $"{path}.options"),
+            CustomSettings = ConvertOptions(result, info.WidgetCustomSettingsType,
+                ResolveDataSourceReferences(result, info.WidgetCustomSettingsType, manifest.Options, $"{path}.options", dataSourceKeys),
+                $"{path}.options", WidgetTypeRegistry.GetShortKey(info.WidgetContextType)),
         };
+        result.WidgetTypeKeys[state.Id] = _registry.GetPreferredKey(info);
         return state;
     }
 
-    private static object? ConvertOptions(LayoutImportResult result, ICoraWidgetInfo info, JsonObject? options, string path)
+    /// <summary>
+    /// 데이터소스 참조 옵션(<see cref="ReferenceCoraDataSourcePropertyAttribute"/>)의 "@key" 를 선언된 데이터소스 Guid 로 바꾼다.
+    /// 원본 매니페스트는 바꾸지 않는다.
+    /// </summary>
+    private JsonObject? ResolveDataSourceReferences(LayoutImportResult result, Type? settingsType, JsonObject? options, string path,
+        Dictionary<string, DataSourceState> dataSourceKeys)
     {
-        var settingsType = info.WidgetCustomSettingsType;
+        if (options == null || settingsType == null)
+            return options;
+
+        JsonObject? copy = null;
+        foreach (var (property, attribute) in DataSourceReferenceProperties(settingsType))
+        {
+            var entry = options.FirstOrDefault(p => string.Equals(p.Key, property.Name, StringComparison.OrdinalIgnoreCase));
+            if (entry.Key == null || entry.Value is not JsonValue value || !value.TryGetValue<string>(out var text) || !text.StartsWith('@'))
+                continue;
+
+            var at = $"{path}.{entry.Key}";
+            var key = text[1..];
+            if (!dataSourceKeys.TryGetValue(key, out var dataSource))
+            {
+                Error(result, at, $"unknown data source '{text}'. Declared: "
+                    + (dataSourceKeys.Count == 0 ? "(none; add it under dataSources)" : string.Join(", ", dataSourceKeys.Keys.Select(k => "@" + k))));
+                continue;
+            }
+
+            if (_dataSources.TryResolve(dataSource.CoreSettings.TypeName, out var dataSourceInfo, out _) && dataSourceInfo != null
+                && attribute.DataSourceType != null && !attribute.DataSourceType.IsAssignableFrom(dataSourceInfo.DataSourceType))
+            {
+                var expected = _dataSources.All.FirstOrDefault(i => attribute.DataSourceType.IsAssignableFrom(i.DataSourceType));
+                Error(result, at, $"'{text}' is a {_dataSources.GetPreferredKey(dataSourceInfo)} data source, but this option needs "
+                    + (expected != null ? _dataSources.GetPreferredKey(expected) : attribute.DataSourceType.Name) + ".");
+                continue;
+            }
+
+            copy ??= (JsonObject)options.DeepClone();
+            copy[entry.Key] = dataSource.Id.ToString();
+        }
+        return copy ?? options;
+    }
+
+    internal static IEnumerable<(PropertyInfo Property, ReferenceCoraDataSourcePropertyAttribute Attribute)> DataSourceReferenceProperties(Type settingsType)
+    {
+        foreach (var property in settingsType.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            if (property.GetCustomAttribute<ReferenceCoraDataSourcePropertyAttribute>() is { } attribute)
+                yield return (property, attribute);
+        }
+    }
+
+    private static object? ConvertOptions(LayoutImportResult result, Type? settingsType, JsonObject? options, string path, string ownerKey)
+    {
         if (settingsType == null)
         {
             if (options != null && options.Count > 0)
-                Warning(result, path, $"widget '{WidgetTypeRegistry.GetShortKey(info.WidgetContextType)}' has no options; ignored.");
+                Warning(result, path, $"'{ownerKey}' has no options; ignored.");
             return null;
         }
 
@@ -381,6 +506,7 @@ public sealed class LayoutManifestConverter
         var widgets = dashboard.Widgets.GroupBy(w => w.Id).ToDictionary(g => g.Key, g => g.Last());
 
         var manifest = new LayoutManifest();
+        var references = new List<(JsonObject Options, string Property, string Path)>();
         for (int p = 0; p < dashboard.Projects.Count; p++)
         {
             var project = dashboard.Projects[p];
@@ -415,7 +541,7 @@ public sealed class LayoutManifestConverter
                         diagnostics.Add(new(LayoutDiagnosticSeverity.Warning, $"projects[{p}]", $"widget {widgetId} is missing; skipped."));
                         continue;
                     }
-                    workflowManifest.Widgets.Add(ToWidgetManifest(widget, diagnostics, $"projects[{p}]"));
+                    workflowManifest.Widgets.Add(ToWidgetManifest(widget, diagnostics, $"projects[{p}]", references));
                 }
 
                 projectManifest.Workflows.Add(workflowManifest);
@@ -423,15 +549,106 @@ public sealed class LayoutManifestConverter
 
             manifest.Projects.Add(projectManifest);
         }
+
+        ExportDataSources(dashboard, manifest, references, diagnostics);
         return manifest;
     }
 
-    private WidgetManifest ToWidgetManifest(WidgetState widget, List<LayoutDiagnostic> diagnostics, string path)
+    /// <summary>
+    /// 위젯이 가리키는 데이터소스만 dataSources 로 내보내고, 위젯 옵션의 Guid 를 "@key" 로 바꾼다.
+    /// 아무 위젯도 가리키지 않는 데이터소스는 내보내지 않는다 (import 는 선언되지 않은 데이터소스를 지우지 않으므로 안전).
+    /// </summary>
+    private void ExportDataSources(AppDashboardState dashboard, LayoutManifest manifest,
+        List<(JsonObject Options, string Property, string Path)> references, List<LayoutDiagnostic> diagnostics)
+    {
+        var saved = (dashboard.DataSources ?? new List<DataSourceState>())
+            .Where(d => d != null)
+            .GroupBy(d => d.Id)
+            .ToDictionary(g => g.Key, g => g.Last());
+        var keysById = new Dictionary<Guid, string>();
+        var usedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (options, property, path) in references)
+        {
+            if (options[property] is not JsonValue value || !value.TryGetValue<string>(out var text) || !Guid.TryParse(text, out var id))
+                continue;
+
+            if (!saved.TryGetValue(id, out var dataSource))
+            {
+                diagnostics.Add(new(LayoutDiagnosticSeverity.Warning, path,
+                    $"{property} points to data source {id}, which does not exist; the widget will pick or create one itself."));
+                continue;
+            }
+
+            if (!keysById.TryGetValue(id, out var key))
+            {
+                var typeName = dataSource.CoreSettings?.TypeName;
+                _dataSources.TryResolve(typeName, out var info, out _);
+                var typeKey = info != null ? _dataSources.GetPreferredKey(info) : typeName ?? "dataSource";
+                if (info == null)
+                    diagnostics.Add(new(LayoutDiagnosticSeverity.Warning, path, $"data source type '{typeName}' is not loaded; exported as-is."));
+
+                var baseKey = KeyFromTitle(dataSource.CoreSettings?.Title)
+                    ?? MakeKey(info != null ? DataSourceTypeRegistry.GetShortKey(info.DataSourceType) : typeKey);
+                key = baseKey;
+                for (int n = 2; !usedKeys.Add(key); n++)
+                    key = baseKey + n;
+                keysById[id] = key;
+
+                manifest.DataSources ??= new List<DataSourceManifest>();
+                manifest.DataSources.Add(new DataSourceManifest
+                {
+                    Key = key,
+                    Id = id,
+                    Type = typeKey,
+                    Title = dataSource.CoreSettings?.Title,
+                    Options = OptionsToJson(dataSource.CustomSettigns, info?.OptionType),
+                });
+            }
+
+            options[property] = "@" + key;
+        }
+    }
+
+    /// <summary>"Work tasks" → "workTasks". 영문이 아닌 제목(예: 한글)은 null → 타입 이름으로 만든다.</summary>
+    private static string? KeyFromTitle(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+            return null;
+        var words = Regex.Split(title, "[^A-Za-z0-9]+").Where(w => w.Length > 0).ToArray();
+        if (words.Length == 0 || words.Length > 4 || words.Sum(w => w.Length) != title.Count(char.IsLetterOrDigit))
+            return null; // 영문/숫자가 아닌 글자가 섞여 있음
+        var key = string.Concat(words.Select((w, i) => i == 0 ? w.ToLowerInvariant() : char.ToUpperInvariant(w[0]) + w[1..].ToLowerInvariant()));
+        return char.IsAsciiLetter(key[0]) ? key : null;
+    }
+
+    private static string MakeKey(string typeKey)
+    {
+        var name = typeKey.Contains('.') ? typeKey[(typeKey.LastIndexOf('.') + 1)..] : typeKey;
+        var key = new string(name.Where(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-').ToArray());
+        if (key.Length == 0 || !char.IsAsciiLetter(key[0]))
+            key = "dataSource" + key;
+        return char.ToLowerInvariant(key[0]) + key[1..];
+    }
+
+    private WidgetManifest ToWidgetManifest(WidgetState widget, List<LayoutDiagnostic> diagnostics, string path,
+        List<(JsonObject Options, string Property, string Path)> references)
     {
         var core = widget.CoreSettings ?? new WidgetCoreState();
         _registry.TryResolve(core.TypeName, out var info, out _);
         if (info == null)
             diagnostics.Add(new(LayoutDiagnosticSeverity.Warning, path, $"widget type '{core.TypeName}' is not loaded; exported as-is."));
+
+        var options = OptionsToJson(widget.CustomSettings, info?.WidgetCustomSettingsType);
+        if (options != null && info?.WidgetCustomSettingsType != null)
+        {
+            foreach (var (property, _) in DataSourceReferenceProperties(info.WidgetCustomSettingsType))
+            {
+                var name = JsonOptions.PropertyNamingPolicy!.ConvertName(property.Name);
+                if (options.ContainsKey(name))
+                    references.Add((options, name, path));
+            }
+        }
 
         return new WidgetManifest
         {
@@ -445,7 +662,7 @@ public sealed class LayoutManifestConverter
             Height = core.RowSpan,
             Background = core.UseDefaultBackgroundColor ? null : core.BackgroundColor,
             Tags = string.IsNullOrEmpty(core.Tags) ? null : core.Tags,
-            Options = OptionsToJson(widget.CustomSettings, info?.WidgetCustomSettingsType),
+            Options = options,
         };
     }
 
