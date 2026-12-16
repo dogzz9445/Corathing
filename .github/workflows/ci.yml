@@ -8,28 +8,30 @@ on:
   pull_request:
     branches:
       - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 같은 브랜치/PR 에서 새 커밋이 오면 이전 실행은 취소
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
-    strategy:
-      matrix:
-        targetplatform: [x64]
-
     runs-on: windows-latest
+    timeout-minutes: 30
 
     env:
       Solution_Path: Corathing.sln
       Wpf_Project_Path: src\Apps\Corathing.Organizer.WPF\Corathing.Organizer.WPF.csproj
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
 
     steps:
     - name: Checkout
       uses: actions/checkout@v4
-      with:
-        fetch-depth: 0  # nbgv 가 버전 계산하려면 shallow clone 불가
-
-    - name: Use Nerdbank.GitVersioning to set version variables
-      uses: dotnet/nbgv@master
-      id: nbgv
 
     - name: Install .NET SDK
       uses: actions/setup-dotnet@v4
@@ -44,11 +46,20 @@ jobs:
 
     # TODO: 단위 테스트 프로젝트가 추가되면 `dotnet test` 단계를 여기에 넣는다.
 
-    - name: Publish WPF app
-      run: dotnet publish ${{ env.Wpf_Project_Path }} --configuration Release --runtime win-${{ matrix.targetplatform }} --self-contained false --output ${{ github.workspace }}/publish
+    # Release 게시까지 해 봐야 위젯 플러그인 DLL 복사 등 배포 경로가 깨졌는지 알 수 있다.
+    - name: Publish WPF app (Release, win-x64)
+      run: dotnet publish ${{ env.Wpf_Project_Path }} --configuration Release --runtime win-x64 --self-contained false --output ${{ github.workspace }}\publish
+
+    - name: Verify widget plugin is in publish output
+      shell: pwsh
+      run: |
+        $required = @('Corathing.Organizer.WPF.exe', 'Corathing.Widgets.Basics.dll', 'appsettings.json')
+        $missing = $required | Where-Object { -not (Test-Path (Join-Path '${{ github.workspace }}\publish' $_)) }
+        if ($missing) { Write-Error "Missing in publish output: $($missing -join ', ')"; exit 1 }
 
     - name: Upload build artifacts
       uses: actions/upload-artifact@v4
       with:
-        name: Corathing.Organizer.WPF-${{ matrix.targetplatform }}
-        path: ${{ github.workspace }}/publish
+        name: Corathing.Organizer.WPF-win-x64
+        path: ${{ github.workspace }}\publish
+        retention-days: 14
