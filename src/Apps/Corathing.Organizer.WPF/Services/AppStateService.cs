@@ -14,6 +14,7 @@ using System.Windows.Shapes;
 using Corathing.Contracts.Bases;
 using Corathing.Contracts.Configurations;
 using Corathing.Contracts.Services;
+using Corathing.Contracts.Utils.Exetensions;
 using Corathing.Contracts.Utils.Factories;
 using Corathing.Organizer.WPF.Models;
 
@@ -270,13 +271,29 @@ public class AppStateService : IAppStateService
         return CloneProject(originalProject);
     }
 
+    /// <summary>
+    /// 프로젝트를 워크플로우/위젯까지 통째로 복사한다.
+    /// 복사된 워크플로우와 위젯은 상태에 등록되지만, 프로젝트 자체는 호출자가
+    /// (이름 등을 바꾼 뒤) <see cref="UpdateProject(ProjectState)"/> 로 등록한다.
+    /// </summary>
     public ProjectState CloneProject(ProjectState originalProject)
     {
+        ArgumentNullException.ThrowIfNull(originalProject);
+
         var cloneProject = ProjectState.Create();
+        cloneProject.CoreSettings.Name = originalProject.CoreSettings?.Name ?? cloneProject.CoreSettings.Name;
+
         foreach (var originalWorkflowId in originalProject.WorkflowIds)
         {
-            var workflowState = CloneWorkflow(originalWorkflowId);
+            // 상태 파일에서 이미 사라진 워크플로우 Id 는 건너뛴다.
+            if (!TryGetWorkflow(originalWorkflowId, out var originalWorkflow))
+                continue;
+
+            var workflowState = CloneWorkflow(originalWorkflow);
             cloneProject.WorkflowIds.Add(workflowState.Id);
+
+            if (originalProject.SelectedWorkflowId == originalWorkflowId)
+                cloneProject.SelectedWorkflowId = workflowState.Id;
         }
         return cloneProject;
     }
@@ -292,11 +309,34 @@ public class AppStateService : IAppStateService
         return CloneWorkflow(originalWorkflow);
     }
 
+    /// <summary>
+    /// 워크플로우를 위젯까지 복사해 새 Id 로 등록한다.
+    /// 위젯은 레이아웃(위치/크기), 제목, 배경, CustomSettings 까지 깊은 복사되고,
+    /// 위젯이 참조하는 DataSource 는 복사하지 않고 원본과 공유한다.
+    /// </summary>
     public WorkflowState CloneWorkflow(WorkflowState workflowState)
     {
+        ArgumentNullException.ThrowIfNull(workflowState);
+
         var cloneWorkflow = WorkflowState.Create();
+        cloneWorkflow.CoreSettings.Name = workflowState.CoreSettings?.Name ?? cloneWorkflow.CoreSettings.Name;
+        cloneWorkflow.MaxColumns = workflowState.MaxColumns;
+        cloneWorkflow.VisibleRows = workflowState.VisibleRows;
+
+        foreach (var originalWidgetId in workflowState.WidgetIds)
+        {
+            // 상태 파일에서 이미 사라진 위젯 Id 는 건너뛴다.
+            if (!TryGetWidget(originalWidgetId, out var originalWidget))
+                continue;
+
+            var cloneWidget = originalWidget.CloneAsNew();
+            _cachedAppDashboardState?.UpdateWidget(cloneWidget);
+            cloneWorkflow.WidgetIds.Add(cloneWidget.Id);
+        }
 
         _cachedAppDashboardState?.UpdateWorkflow(cloneWorkflow);
+
+        _ = PendingWriteAppState();
         return cloneWorkflow;
     }
 
