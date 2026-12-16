@@ -365,7 +365,7 @@ public class LayoutManifestTests
             dir = Path.GetDirectoryName(dir);
         Assert.NotNull(dir);
 
-        var path = Path.Combine(dir!, "docs", "design", "examples", "developer-dashboard.yaml");
+        var path = Path.Combine(dir!, "docs", "examples", "developer-dashboard.yaml");
         var diagnostics = new List<LayoutDiagnostic>();
         var text = File.ReadAllText(path);
         var manifest = LayoutManifestSerializer.Read(text, LayoutManifestSerializer.DetectFormat(path, text), diagnostics);

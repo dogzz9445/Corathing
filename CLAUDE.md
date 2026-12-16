@@ -10,6 +10,14 @@ Corathing은 Windows용 위젯 대시보드 데스크탑 애플리케이션입�
 - 솔루션 파일: [Corathing.sln](Corathing.sln)
 - 모든 프로젝트는 `.NET 10` 타깃. 로컬 빌드에 .NET 10 SDK 필요.
 
+## 문서 원칙 (반드시 지킬 것)
+
+- **코드가 명세다. 설계 기준도 코드다.** 동작·필드·옵션·명령줄 인자·종료 코드 같은 정확한 값은 코드와 테스트가 기준이다. 문서에 명세를 복제하지 말고 코드 위치를 링크한다. 코드에서 뽑을 수 있는 목록(위젯/옵션 등)은 생성 명령(`--export-widget-catalog`)을 가리킨다.
+- **문서와 코드가 다르면 코드가 맞다.** 문서를 고친다. 코드가 의도와 다르면(버그) 바로 고치지 못해도 백로그 "발견한 문제"에 적는다.
+- **백로그 [docs/backlog.md](docs/backlog.md)** — 할 일·아이디어·발견한 문제·알려진 제약을 계속 **추가**한다. 끝난 항목은 지우지 않고 `[x]` + `(완료 날짜, 커밋)`, 하지 않기로 한 항목은 `~~취소선~~` + `(취소 날짜: 이유)`. 작업을 끝낼 때 새로 생긴 할 일과 남긴 제약을 여기 적는다.
+- **백서 [docs/whitepaper.md](docs/whitepaper.md)** — 사람이 읽는 문서. 지금 코드가 왜 이렇게 생겼는지를 결정 중심으로 쓴다. 구조나 결정을 바꾸는 커밋에서 해당 장과 맨 아래 "결정 기록"(D-n)을 같이 고친다. 바뀐 결정은 지우지 않고 "대체됨(D-n)" 으로 표시하고 새 번호를 붙인다.
+- 이 파일(CLAUDE.md)은 AI 작업 지침(빌드 명령, 함정, 규칙)만 담는다. 설명이 길어지면 백서로 옮긴다. `docs/history/` 는 당시 기록이라 고치지 않는다.
+
 ## 빌드 / 실행 명령
 
 ```bash
@@ -66,10 +74,10 @@ Organizer (Package/DataSource 서비스) → Organizer.WPF (DI, 뷰, 뷰모델)
 
 ### 위젯 / 데이터소스 수명주기 (중요)
 
-모든 위젯은 **`WidgetContext` 추상클래스**([src/Shared/Corathing.Contracts/Bases/WidgetContext.cs](src/Shared/Corathing.Contracts/Bases/WidgetContext.cs))를 상속하고, 대응하는 직렬화 DTO인 **`WidgetState`** 를 가집니다. `CommunityToolkit.Mvvm` 기반 `ObservableObject` 패턴.
+모든 위젯은 **`WidgetContext` 추상클래스**([src/Shared/Corathing.Contracts/DataContexts/WidgetContext.cs](src/Shared/Corathing.Contracts/DataContexts/WidgetContext.cs))를 상속하고, 대응하는 직렬화 DTO인 **`WidgetState`** 를 가집니다. `CommunityToolkit.Mvvm` 기반 `ObservableObject` 패턴.
 
 - **Context ↔ State 양방향 바인딩**: `OnCreate(state)` → `OnStateChanged(state)` → (UI 변경) → `SaveState()` → `IAppStateService.UpdateWidget()` → 디스크 JSON 반영.
-- **CustomSettings 이중 동기화**: `CustomSettingsContext` ([src/Shared/Corathing.Contracts/Bases/CustomSettingsContext.cs](src/Shared/Corathing.Contracts/Bases/CustomSettingsContext.cs)) 가 `OnContextChanged()` (뷰 → DTO) 와 `OnSettingsChanged(option)` (DTO → 뷰) 두 방향 훅을 제공. 위젯별 옵션(예: `OpenerOption`, `WebPageOption`) 이 `WidgetState.CustomSettings` 에 JSON으로 직렬화됨.
+- **CustomSettings 이중 동기화**: `CustomSettingsContext` ([src/Shared/Corathing.Contracts/DataContexts/CustomSettingsContext.cs](src/Shared/Corathing.Contracts/DataContexts/CustomSettingsContext.cs)) 가 `OnContextChanged()` (뷰 → DTO) 와 `OnSettingsChanged(option)` (DTO → 뷰) 두 방향 훅을 제공. 위젯별 옵션(예: `OpenerOption`, `WebPageOption`) 이 `WidgetState.CustomSettings` 에 JSON으로 직렬화됨.
 - **DataSource ↔ Widget 연결**: 위젯은 필요 시 `IDataSourceService.GetOrFirstOrCreateDataSourceContext<T>()` 로 공유 DataSourceContext를 가져와 사용 (예: `OpenerWidget` ↔ `ExecutableAppDataSourceContext`, `ToDoListWidget` ↔ `ToDoDataSourceContext`). 저장된 데이터소스는 `DataSourceService` 가 처음 조회될 때 상태 파일에서 복원합니다.
 - **없는 위젯 타입**: 상태 파일에 로드되지 않은 위젯 타입이 있으면 `WorkflowContext` 가 건너뜁니다 (상태는 보존).
 - **메시징**: `WeakReferenceMessenger.Default` 로 상태 변경 브로드캐스트 — `WidgetStateChangedMessage`, `DataSourceStateChangedMessage`, `CustomSettingsChangedMessage`, `PackageStateChangedMessage`.
@@ -119,23 +127,23 @@ Organizer (Package/DataSource 서비스) → Organizer.WPF (DI, 뷰, 뷰모델)
 
 ### AI/스킬용 레이아웃 매니페스트
 
-대시보드 구성은 내부 JSON 을 직접 고치지 말고 레이아웃 매니페스트(`corathing.layout/v1`, YAML/JSON)로 다룹니다. 설계: [docs/design/ai-layout-manifest.md](docs/design/ai-layout-manifest.md), 스킬: [.claude/skills/corathing-layout/SKILL.md](.claude/skills/corathing-layout/SKILL.md).
+대시보드 구성은 내부 JSON 을 직접 고치지 말고 레이아웃 매니페스트(`corathing.layout/v1`, YAML/JSON)로 다룹니다. 설계 배경: [백서 7장](docs/whitepaper.md), 스킬: [.claude/skills/corathing-layout/SKILL.md](.claude/skills/corathing-layout/SKILL.md), 예제(테스트가 읽음): [docs/examples/developer-dashboard.yaml](docs/examples/developer-dashboard.yaml).
 
-- 내부 저장 파일은 JSON 그대로 두고, YAML 은 작성용(매니페스트·카탈로그) 기본 포맷으로 씁니다. 이유는 설계 문서 3장.
+- 내부 저장 파일은 JSON 그대로 두고, YAML 은 작성용(매니페스트·카탈로그) 기본 포맷으로 씁니다 (백서 D-8, D-9).
 - 코드: [src/Shared/Corathing.Contracts.Utils/Manifests/](src/Shared/Corathing.Contracts.Utils/Manifests/) — `LayoutManifestConverter`(매니페스트 ⇄ 상태, 검증·자동 배치·데이터소스 `@key`·진단), `LayoutManifestSerializer`(YAML/JSON), `WidgetCatalog`(위젯·데이터소스·옵션 JSON Schema), `LayoutSchema`(매니페스트 전체 JSON Schema), `LayoutPreview`(배치 글자 격자), `WidgetTypeRegistry`/`DataSourceTypeRegistry`(짧은 타입 키).
 - 명령줄: `Corathing.Organizer.WPF.exe --export-widget-catalog|--export-layout-schema|--export-layout|--validate-layout|--import-layout <file|-> [--mode replace|merge]` ([LayoutCommandLine.cs](src/Apps/Corathing.Organizer.WPF/Services/LayoutCommandLine.cs)). 창 없이 실행 후 종료. `-` 는 표준 입출력.
 - 위젯 옵션은 public 속성으로 두고, 데이터소스 Guid 옵션에는 `[ReferenceCoraDataSourceProperty]` 를 붙이세요 (카탈로그에 노출되고 `@key` 참조·타입 검사가 됨).
 
 ### 상태 영속화
 
-- 기본 경로: `%APPDATA%\Corathing\AppData\Current\cora-organizer-settings.json` (글로벌) 또는 앱 실행 폴더의 `AppData\Current\` (로컬).
+- 파일: `AppData\Current\cora-organizer-settings.json`. 폴더는 `appsettings.json` 의 `Corathing:Organizer` 가 정함 — 기본은 실행 폴더(`UseAppPathConfiguration: true`), `UseGlobalConfiguration` 이면 `%APPDATA%\Corathing\`. 기준: `StorageService.GetAppDataPath`.
 - JSON 스키마: `{ Preferences, Packages, Dashboards: { Projects, Workflows, Widgets, DataSources } }`.
-- `AppStateService` 가 메모리 캐시를 유지하고 명시적 `Flush` 혹은 변경 즉시 저장 (구현 확인 필요).
+- `AppStateService` 가 메모리 캐시를 유지하고 변경 즉시 저장한다. 저장 중 들어온 변경은 끝난 뒤 한 번 더 저장(`PendingWriteAppState`). `FlushAsync` 로 저장 완료를 기다릴 수 있다.
 - 최초 실행 템플릿은 [AppData/Current/cora-organizer-settings.json](src/Apps/Corathing.Organizer.WPF/AppData/Current/cora-organizer-settings.json) 에 포함되어 출력 폴더에 복사됨.
 
 ## 로드맵 / 미완성 항목
 
-상세는 [docs/todo.md](docs/todo.md), [docs/roadmap.md](docs/roadmap.md) 참고. 요약:
+상세와 순서는 [docs/backlog.md](docs/backlog.md) 참고. 요약:
 
 - `DataSourceContext.OnMessage` / `WidgetContext.OnMessage` 구현 — 위젯 간 메시지 전달.
 - `NavigationService` (Usa.Smart.Navigation 기반) 통합.
@@ -146,6 +154,7 @@ Organizer (Package/DataSource 서비스) → Organizer.WPF (DI, 뷰, 뷰모델)
 
 ## 추가 참고
 
-- 아키텍처 / 위젯 카탈로그 상세: [docs/memory/주요요소.md](docs/memory/주요요소.md)
+- 구조와 설계 결정: [docs/whitepaper.md](docs/whitepaper.md) (백서)
+- 할 일·아이디어·발견한 문제: [docs/backlog.md](docs/backlog.md)
 - 기여 가이드: [CONTRIBUTE.md](CONTRIBUTE.md)
 - 버전: [version.json](version.json) (Nerdbank.GitVersioning, 현재 `1.1`)

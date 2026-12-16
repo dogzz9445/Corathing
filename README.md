@@ -23,11 +23,12 @@ Corathing은 위젯을 자유롭게 배치·리사이즈하여 나만의 작업 
 
 - 📦 **플러그인 기반 위젯 시스템** — `[EntryCoraWidget]`/`[EntryCoraDataSource]` 속성으로 선언된 어셈블리를 리플렉션으로 자동 발견
 - 🧩 **DLL + NuGet 동적 로드** — `IPackageService.LoadDLL` / `LoadNugetFromWebAsync`
-- 🎨 **Material Design + MahApps.Metro** 테마, Light/Dark + Windows 11 Mica/Acrylic backdrop
+- 🎨 **Neon(기본)/Light/Dark 테마** — Material Design + MahApps.Metro + WPF-UI, Light/Dark 는 Windows 11 Mica/Acrylic backdrop
 - 🌏 **다국어 지원** — `en_US`, `ko_KR` (어셈블리별 `ResourceManager` 레지스트리 방식)
 - 💾 **상태 영속화** — 프로젝트 → 워크플로우 → 위젯/데이터소스 트리를 JSON으로 저장
 - ⌨️ **전역 핫키 & 트레이** 지원
 - 🔌 **WebView2, 셸 실행, 파일/링크 열기, 타이머, ToDo** 등 기본 위젯 제공
+- 🤖 **AI 가 구성하는 대시보드** — YAML 레이아웃 매니페스트 + 검증/가져오기 명령줄 + Claude 스킬 ([백서 7장](docs/whitepaper.md#7-ai-가-구성하는-대시보드-레이아웃-매니페스트))
 
 ---
 
@@ -79,7 +80,8 @@ Corathing/
 │  ├─ Apps/            실행 가능한 애플리케이션 (Organizer + Server/Identity/Database 스켈레톤)
 │  ├─ Widgets/         위젯/데이터소스 플러그인 (Corathing.Widgets.Basics)
 │  └─ Samples/         단독 실행 데모
-├─ docs/               프로젝트 문서 & 로드맵
+├─ tests/              단위 테스트 (xUnit v3)
+├─ docs/               whitepaper.md (백서) · backlog.md (백로그) · examples/ · history/
 ├─ scripts/            빌드/유틸 스크립트
 ├─ .github/workflows/  CI/CD (ci.yml, cd.yml)
 ├─ Corathing.sln
@@ -98,7 +100,7 @@ Corathing/
 | [Corathing.Dashboards](src/Shared/Corathing.Dashboards/) | net10.0 | UI 중립 대시보드 추상화 |
 | [Corathing.Dashboards.WPF](src/Shared/Corathing.Dashboards.WPF/) | net10.0-windows | WPF `DashboardHost`, `WidgetHost`, 드래그/리사이즈 |
 | [Corathing.UI](src/Shared/Corathing.UI/) | net10.0 | UI 중립 디자인 시스템 (stub) |
-| [Corathing.UI.WPF](src/Shared/Corathing.UI.WPF/) | net10.0-windows | Light/Dark 테마, NotoSansKR 폰트, 스타일 |
+| [Corathing.UI.WPF](src/Shared/Corathing.UI.WPF/) | net10.0-windows | Light/Dark/Neon 테마, NotoSansKR 폰트, 스타일 |
 
 ### Apps (`src/Apps/`)
 
@@ -114,14 +116,14 @@ Corathing/
 
 | 이름 | 타깃 | 설명 |
 | --- | --- | --- |
-| [Corathing.Widgets.Basics](src/Widgets/Corathing.Widgets.Basics/) | net10.0-windows | 기본 위젯(Calendar, Commander, Note, Opener, Timer, ToDoList, WebPage, WebQuery)과 데이터소스(ExecutableApp, FileStorage, ToDo, WebSession 등) 레퍼런스 구현 |
+| [Corathing.Widgets.Basics](src/Widgets/Corathing.Widgets.Basics/) | net10.0-windows | 기본 위젯(Calendar, Commander, Empty, Note, Opener, Timer, ToDoList, WebPage, WebQuery)과 데이터소스(ExecutableApp, FileStorage, ToDo, WebSession 등) 레퍼런스 구현 |
 
 ### Samples (`src/Samples/`)
 
 - [Corathing.Dashboards.WPF.Sample](src/Samples/Corathing.Dashboards.WPF.Sample/) — 대시보드 호스트 단독 데모
 - [Corathing.WPF.Sample](src/Samples/Corathing.WPF.Sample/) — 최소 WPF 샘플
 
-> 아키텍처 상세와 위젯/서비스 카탈로그는 [docs/memory/주요요소.md](docs/memory/주요요소.md) 및 [CLAUDE.md](CLAUDE.md) 를 참고하세요.
+> 구조와 설계 결정은 [docs/whitepaper.md](docs/whitepaper.md) (백서) 를, AI 에이전트용 작업 지침은 [CLAUDE.md](CLAUDE.md) 를 참고하세요. 정확한 동작은 코드가 기준입니다.
 
 ---
 
@@ -155,14 +157,13 @@ Corathing/
 
 ## 로드맵
 
-1.0 → 2.0 → 3.0 단계별 계획은 [docs/roadmap.md](docs/roadmap.md) 에, 세부 할 일은 [docs/todo.md](docs/todo.md) 에 정리되어 있습니다. 주요 미완료 항목:
+버전 목표, 할 일, 아이디어, 발견한 문제는 [docs/backlog.md](docs/backlog.md) 한곳에 쌓아 둡니다. 주요 미완료 항목:
 
 - 위젯↔위젯 / 데이터소스↔위젯 메시지 전달 (`OnMessage`)
 - NavigationService 통합
+- 실행 중 레이아웃 적용 (AI 레이아웃 매니페스트)
 - Server/Identity/Database 실구현
-- 위젯 크기 프리셋 · 배경 · 커스텀 아이콘
-- 단위테스트 프로젝트 추가 (`dotnet test` CI 단계)
-- WAP/MSIX 스토어 배포 워크플로우 (필요 시 별도 파이프라인)
+- 위젯 크기 프리셋 · 커스텀 아이콘
 
 ---
 

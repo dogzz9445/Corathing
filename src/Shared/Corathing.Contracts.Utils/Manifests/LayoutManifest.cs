@@ -14,7 +14,7 @@ namespace Corathing.Contracts.Utils.Manifests;
 /// - 위젯 옵션은 카탈로그의 JSON Schema 를 따르는 자유 객체
 /// - 데이터소스는 최상위 dataSources 에 key 로 선언하고, 위젯 옵션에서 "@key" 로 참조
 /// 로 구성되며 <see cref="LayoutManifestConverter"/> 가 내부 상태와 양방향 변환한다.
-/// 자세한 설계는 docs/design/ai-layout-manifest.md 참고.
+/// 설계 배경은 docs/whitepaper.md 7장 참고.
 /// </summary>
 public sealed class LayoutManifest
 {

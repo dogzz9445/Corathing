@@ -7,7 +7,7 @@ description: Build or change a Corathing dashboard (projects, workflows, widgets
 
 Corathing stores dashboards in an internal JSON file that is hard to edit by hand. Do **not** edit
 `cora-organizer-settings.json` directly. Work through the layout manifest (YAML) and the app's command line instead.
-Full design: `docs/design/ai-layout-manifest.md`. Example: `docs/design/examples/developer-dashboard.yaml`.
+Why it works this way: `docs/whitepaper.md` chapter 7. Exact behavior: the code under `src/Shared/Corathing.Contracts.Utils/Manifests/` (code is the spec). Example: `docs/examples/developer-dashboard.yaml`.
 
 ## Tools
 

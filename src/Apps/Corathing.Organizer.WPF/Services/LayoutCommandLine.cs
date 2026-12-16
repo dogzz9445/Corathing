@@ -22,7 +22,7 @@ namespace Corathing.Organizer.WPF.Services;
 ///
 /// 종료 코드: 0 성공, 1 매니페스트 오류(진단 출력), 2 사용법 오류, 3 앱이 실행 중이라 import 불가, 4 예기치 못한 오류.
 /// 진단은 표준 출력에 "error: projects[0].workflows[1].widgets[2].type: ..." 형식으로 한 줄씩 나온다.
-/// 설계: docs/design/ai-layout-manifest.md
+/// 설계 배경: docs/whitepaper.md 7장
 /// </summary>
 public sealed class LayoutCommandLine
 {

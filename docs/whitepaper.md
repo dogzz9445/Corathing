@@ -1,0 +1,211 @@
+# Corathing 백서
+
+Corathing 이 지금 코드에서 어떻게 생겼고 왜 그렇게 만들었는지를 사람이 읽을 수 있게 정리한 문서다.
+
+## 이 문서를 읽는 법
+
+- **코드가 명세다.** 필드 목록, 옵션, 명령줄 인자, 종료 코드처럼 정확한 값은 이 문서에 옮겨 적지 않고 코드 위치를 가리킨다.
+  위젯·옵션 목록처럼 코드에서 만들 수 있는 것은 명령으로 뽑는다(`--export-widget-catalog`).
+- **이 문서와 코드가 다르면 코드가 맞다.** 문서를 고친다. 코드가 의도와 다르면(버그) [백로그](backlog.md)의 "발견한 문제"에 적는다.
+- 각 장은 "어떻게 동작하나"와 "왜 이렇게 했나"로 나뉜다. 결정은 맨 아래 [결정 기록](#11-결정-기록)에 번호(D-n)로 모여 있고, 본문에서 그 번호를 가리킨다.
+- 할 일과 아이디어는 [백로그](backlog.md)에 있다. 이 문서는 지금 있는 것만 다룬다.
+
+---
+
+## 1. Corathing 은 무엇인가
+
+Windows 용 위젯 대시보드 데스크톱 앱이다. 사용자가 위젯(할 일 목록, 웹 페이지, 파일 열기, 메모, 타이머 …)을 격자 위에 놓고
+크기를 바꾸고 설정해서 자기 작업 공간을 만든다. Freeter 의 사용감과 Grafana 의 대시보드에서 영감을 받았다.
+
+- 화면 구성: **프로젝트**(맨 위 탭) → **워크플로우**(프로젝트 안의 탭) → **위젯**(격자에 놓인 카드).
+- **데이터소스**는 여러 위젯이 함께 쓰는 데이터다(예: 할 일 목록 하나를 위젯 두 개가 보여줌). 프로젝트와 무관하게 전역이다.
+- 위젯과 데이터소스는 플러그인이다. 기본 제공 위젯도 별도 DLL([Corathing.Widgets.Basics](../src/Widgets/Corathing.Widgets.Basics/))에서 실행할 때 읽어 들인다.
+- AI 가 대시보드를 구성할 수 있도록 YAML 레이아웃 매니페스트와 명령줄을 제공한다(7장).
+
+## 2. 구조 한눈에
+
+```
+Widgets (플러그인: Corathing.Widgets.Basics …)     ← [EntryCoraWidget] / [EntryCoraDataSource] 속성으로 발견
+        ▲
+Contracts            추상화(WidgetContext, DataSourceContext), 상태 DTO, 서비스 인터페이스, 속성
+Contracts.Utils      생성기(위젯/데이터소스 인스턴스 만들기), 팩토리, 레이아웃 매니페스트(7장)
+        ▲
+Dashboards → Dashboards.WPF     격자 호스트 컨트롤(DashboardHost, WidgetHost), 드래그/리사이즈, 로컬라이제이션
+UI.WPF                          테마(Light/Dark/Neon), 폰트, 스타일
+Organizer → Organizer.WPF       패키지·데이터소스 서비스 / 실행 파일(DI, 화면, 상태 저장)
+```
+
+| 위치 | 무엇 |
+|---|---|
+| [src/Shared/](../src/Shared/) | 계약, 생성기, 대시보드 호스트, UI 테마 |
+| [src/Apps/Corathing.Organizer.WPF](../src/Apps/Corathing.Organizer.WPF/) | 실행 파일. 진입점은 [App.xaml.cs](../src/Apps/Corathing.Organizer.WPF/App.xaml.cs) |
+| [src/Apps/Corathing.Organizer](../src/Apps/Corathing.Organizer/) | UI 와 무관한 서비스(패키지 로드, 데이터소스 관리) |
+| [src/Apps/Corathing.Organizer.Server, .Identity, .Database](../src/Apps/) | 원격 동기화/인증용 서버 뼈대. 아직 거의 비어 있고 앱 실행에 필요 없다 |
+| [src/Widgets/Corathing.Widgets.Basics](../src/Widgets/Corathing.Widgets.Basics/) | 기본 위젯과 데이터소스 |
+| [tests/](../tests/) | 단위 테스트 (UI 와 무관한 로직) |
+| [src/Samples/](../src/Samples/) | 대시보드 호스트 단독 데모 |
+
+모든 프로젝트는 .NET 10 이다. UI 와 무관한 라이브러리(Contracts, Contracts.Utils, Organizer)는 `net10.0` 이라 리눅스에서도 빌드·테스트된다.
+
+## 3. 앱이 시작할 때
+
+[App.xaml.cs](../src/Apps/Corathing.Organizer.WPF/App.xaml.cs) `OnStartup` 순서:
+
+1. 작업 폴더를 실행 파일 폴더로 고정한다. 설정 파일, 위젯 DLL 경로가 모두 실행 폴더 기준이라, 바로가기 등으로 다른 폴더에서 실행돼도 같은 파일을 보게 하려는 것이다.
+2. **레이아웃 명령**(`--export-layout` 등)이면 창 없이 동작하는 모드로 들어간다(7장). 아니면 **단일 인스턴스** 확인: 같은 이름의 프로세스가 있으면 파이프로 기존 창을 최대화하라고 알리고 종료한다.
+3. DI 컨테이너를 만들고 상태 파일을 읽는다(5장).
+4. 테마를 적용한다. 저장된 테마가 없으면 Neon(6장).
+5. 위젯 패키지를 읽는다: `PackageService.LoadDLL("Corathing.Widgets.Basics.dll")`.
+6. 레이아웃 명령이면 여기서 실행하고 종료 코드로 끝낸다.
+7. 저장된 언어를 적용하고 메인 창을 띄운다.
+
+## 4. 플러그인: 위젯과 데이터소스
+
+### 어떻게 동작하나
+
+- 위젯은 `WidgetContext`([Contracts/DataContexts/WidgetContext.cs](../src/Shared/Corathing.Contracts/DataContexts/WidgetContext.cs))를 상속하고 `[EntryCoraWidget]` 을 붙인다.
+  이 속성에 옵션 타입, 설정 화면 타입, 기본/최소/최대 크기, 메뉴 위치가 들어 있다. 언어별 이름/설명/기본 제목은 별도 속성이다.
+- 데이터소스는 `DataSourceContext`([Contracts/DataContexts/DataSourceContext.cs](../src/Shared/Corathing.Contracts/DataContexts/DataSourceContext.cs))를 상속하고 `[EntryCoraDataSource]` 를 붙인다.
+- [PackageService](../src/Apps/Corathing.Organizer/Services/PackageService.cs) 가 DLL 을 읽어 모든 타입을 훑고, 속성을 정보 객체(`CoraWidgetInfo`, `CoraDataSourceInfo`)와 생성기로 등록한다. 등록 코드를 따로 쓸 필요가 없다.
+- 위젯 옵션 중 다른 데이터소스를 가리키는 Guid 속성에는 `[ReferenceCoraDataSourceProperty(typeof(…))]` 를 붙인다. 레이아웃 매니페스트가 이걸 보고 `@key` 참조와 타입 검사를 한다(7장).
+- 기본 위젯·데이터소스 목록은 코드가 기준이다. 사람이 볼 목록이 필요하면 `--export-widget-catalog catalog.yaml` 로 뽑는다.
+  NuGet 패키지에서 읽는 경로(`LoadNugetFromFile`, `LoadNugetFromWebAsync`)도 같은 서비스에 있다.
+
+### 왜 이렇게 했나
+
+- 실행 파일은 위젯 DLL 을 **ProjectReference 가 아니라 DLL Reference** 로 참조한다(D-1). 컴파일할 때 위젯에 묶이지 않아야 써드파티 위젯과 같은 경로로 읽을 수 있기 때문이다.
+  그 대신 빌드 순서와 파일 복사를 MSBuild 타깃이 맡는다(D-6): 컴파일 전에 위젯 프로젝트를 빌드하고, 빌드/게시 후 위젯 DLL 과 의존 파일을 출력 폴더로 복사한다.
+  기준: [Corathing.Organizer.WPF.csproj](../src/Apps/Corathing.Organizer.WPF/Corathing.Organizer.WPF.csproj) 의 `BuildWidgetPackages`, `CopyWidgetPackages`, `PublishWidgetPackages`.
+- 위젯과 그 설정은 MVVM(CommunityToolkit.Mvvm)으로 묶는다. 위젯 화면 값이 바뀌면 `SaveState()` → `IAppStateService.UpdateWidget()` → 파일 저장으로 흐른다.
+  옵션은 `CustomSettingsContext` 가 화면 ↔ 옵션 객체 양방향을 맡는다.
+
+## 5. 상태와 저장
+
+### 어떻게 동작하나
+
+- 전체 상태는 `AppDashboardState`([Contracts/Configurations/AppDashboardState.cs](../src/Shared/Corathing.Contracts/Configurations/AppDashboardState.cs)) 하나다.
+  프로젝트·워크플로우·위젯·데이터소스가 **평평한 목록**으로 있고 서로 Guid 로 가리킨다. 빠른 조회용 사전은 `RefreshCache()` 가 다시 만든다.
+- 파일은 `AppData/Current/cora-organizer-settings.json` 이다. 어느 폴더인지는 `appsettings.json` 의 `Corathing:Organizer` 설정이 정한다.
+  기본값은 실행 폴더(`UseAppPathConfiguration: true`)이고, `UseGlobalConfiguration` 이면 `%APPDATA%\Corathing`, 아니면 사용자 지정 경로다.
+  기준: [StorageService.cs](../src/Apps/Corathing.Organizer.WPF/Services/StorageService.cs) `GetAppDataPath`.
+- 변경이 생길 때마다 바로 저장한다. 저장 중에 들어온 변경은 표시만 해 두었다가 저장이 끝나면 한 번 더 저장해서 잃지 않는다.
+  기준: [AppStateService.cs](../src/Apps/Corathing.Organizer.WPF/Services/AppStateService.cs) `PendingWriteAppState`.
+- 위젯 옵션(`CustomSettings`)은 파일에서 읽으면 타입 없는 JSON 이다. 위젯을 만들 때 생성기가 위젯의 옵션 타입으로 바꾼다. 데이터소스 옵션도 같다.
+- 저장된 데이터소스는 `DataSourceService` 가 **처음 조회될 때** 한꺼번에 컨텍스트로 되살린다(D-14).
+- 상태 파일에 로드되지 않은 위젯 타입(플러그인을 뺐거나 이름이 바뀜)이 있으면 그 위젯만 건너뛴다. 상태는 파일에 남아서 플러그인이 돌아오면 다시 보인다(D-15).
+- 워크플로우/프로젝트를 복제하면 위젯까지 새 Id 로 깊은 복사한다. 데이터소스는 복사하지 않고 원본과 공유한다(D-5).
+
+### 왜 이렇게 했나
+
+- 데이터소스 복원은 한동안 없었다. 데이터소스는 저장만 되고 되살아나지 않아서, 재시작하면 위젯이 가리키는 Id 를 못 찾고 빈 데이터소스를 새로 만들었다(할 일 목록이 비고 빈 데이터소스가 쌓임).
+  시작 순서상 패키지가 읽힌 뒤여야 타입을 알 수 있으므로, 별도 시작 단계를 두지 않고 처음 조회될 때 복원한다.
+- 내부 파일은 앱이 쓰는 캐시로 보고 구조를 바꾸지 않았다. 사람과 AI 가 쓰는 형식은 그 위에 따로 둔다(D-8, 7장).
+
+## 6. 화면: 테마와 언어
+
+- 테마는 Light, Dark, **Neon(기본값)** 이다(D-4). [ThemeService](../src/Apps/Corathing.Organizer.WPF/Services/ThemeService.cs) 가 라이브러리별 ResourceDictionary 를 바꿔 끼운다.
+  - Neon 은 [Neon.xaml](../src/Shared/Corathing.UI.WPF/Themes/Neon.xaml) 과, MaterialDesign/MahApps/WPF-UI 의 색 키를 덮어쓰는 [NeonOverlay.xaml](../src/Shared/Corathing.UI.WPF/Themes/NeonOverlay.xaml)(가장 마지막에 병합)로 된다.
+  - Neon 에서는 창 배경 효과(Mica/Acrylic)를 끈다. 단색 배경 위에서 발광 효과가 살기 때문이다. 강조색은 cyan.
+  - 서드파티 컨트롤이 어두운 바탕이 필요한 곳(WebView2 위젯 등)에서 Neon 은 Dark 로 취급한다.
+- 언어는 `en_US`, `ko_KR`. 각 어셈블리가 자기 `.resx` 를 `LocalizationService` 에 등록하고, XAML 에서는 `{localization:Localization Key}` 로 쓴다.
+  `.resx` 접근 클래스는 손으로 쓴 얇은 래퍼다(D-2).
+
+## 7. AI 가 구성하는 대시보드: 레이아웃 매니페스트
+
+"개발용 대시보드 만들어줘. 왼쪽에 할 일, 가운데 GitHub 알림" 같은 요청을 AI 가 받아 사람 손 없이 대시보드로 만들고,
+이미 있는 대시보드를 읽고 고치게 하는 것이 목표다.
+
+### 왜 내부 파일을 직접 쓰게 하지 않나
+
+내부 파일은 AI 에게 어렵다. Guid 로 서로 가리키는 평평한 목록이라 하나만 어긋나도 로드할 때 깨지고, 위젯 타입이 긴 .NET 클래스 이름이며,
+옵션에 무엇을 넣을지 알 방법이 없고(enum 은 숫자), 위치를 겹치지 않게 직접 계산해야 하고, 틀려도 무엇이 틀렸는지 알려주지 않는다.
+그래서 내부 파일은 그대로 두고 그 위에 **작성용 문서(매니페스트)** 와 **변환·검증 관문**을 두었다(D-8).
+
+### 무엇이 있나
+
+| 산출물 | 무엇 | 코드 |
+|---|---|---|
+| 레이아웃 매니페스트 (`corathing.layout/v1`) | 프로젝트 → 워크플로우 → 위젯 중첩, 데이터소스 선언. YAML 또는 JSON | [LayoutManifest.cs](../src/Shared/Corathing.Contracts.Utils/Manifests/LayoutManifest.cs) |
+| 변환기 | 매니페스트 ⇄ 내부 상태 양방향, 검증, 자동 배치, `@key` 해석 | [LayoutManifestConverter.cs](../src/Shared/Corathing.Contracts.Utils/Manifests/LayoutManifestConverter.cs) |
+| 카탈로그 (`corathing.catalog/v1`) | 지금 로드된 위젯·데이터소스의 타입 키, 크기, 옵션 JSON Schema, 기본 옵션, 데이터소스 참조 | [WidgetCatalog.cs](../src/Shared/Corathing.Contracts.Utils/Manifests/WidgetCatalog.cs) |
+| 레이아웃 스키마 | 매니페스트 전체 JSON Schema. 위젯 `type` 에 따라 `options` 스키마가 바뀜. 에디터 자동완성용 | [LayoutSchema.cs](../src/Shared/Corathing.Contracts.Utils/Manifests/LayoutSchema.cs) |
+| 배치 미리보기 | 검증 결과를 글자 격자로 그림 | [LayoutPreview.cs](../src/Shared/Corathing.Contracts.Utils/Manifests/LayoutPreview.cs) |
+| 명령줄 | 위 기능을 앱 실행 파일로 노출. 인자·종료 코드의 기준 | [LayoutCommandLine.cs](../src/Apps/Corathing.Organizer.WPF/Services/LayoutCommandLine.cs) |
+| 스킬 | Claude 가 따르는 작업 절차 | [.claude/skills/corathing-layout/SKILL.md](../.claude/skills/corathing-layout/SKILL.md) |
+| 예제 | 테스트가 실제로 읽는 예제 | [examples/developer-dashboard.yaml](examples/developer-dashboard.yaml) |
+
+AI 의 작업 흐름은 이렇다: 카탈로그 읽기 → (고칠 때는 현재 레이아웃 내보내기) → YAML 작성 → `--validate-layout` → 진단 줄을 보고 고치고 미리보기 확인 → 사용자 확인 → 앱을 닫고 `--import-layout`.
+
+### 설계에서 정한 것
+
+- **YAML 은 작성용 기본 포맷, 데이터 모델은 JSON 하나** (D-9).
+  YAML 은 JSON 데이터 모델의 다른 표기로만 다룬다. 따옴표 없는 값만 bool/숫자/null 로 해석하고 따옴표가 있으면 항상 문자열이라(`name: "123"`), 두 포맷의 의미가 같고 JSON Schema 가 둘 다에 적용된다.
+  표준 출력(`-`)은 YAML 이고, 내보낸 YAML 에는 사용법 주석과(스키마 파일이 옆에 있으면) `yaml-language-server` 줄이 붙는다.
+- **내부 저장 파일은 YAML 로 바꾸지 않는다** (D-8). 어렵게 만드는 건 문법이 아니라 구조라서 YAML 로 바꿔도 그대로이고,
+  앱이 위젯을 옮길 때마다 파일을 다시 써서 주석은 바로 사라지며, 검증 관문 없이 AI 가 직접 고치면 시작할 때 깨진다.
+  YAML 의 이득(짧음, 주석, 쓰기 쉬움, 토큰 절약, 자동완성)은 모두 작성할 때 생기므로 거기에만 쓴다.
+- **타입은 짧은 키** (D-10). 클래스 이름에서 접미사를 뗀다(`OpenerWidgetContext` → `Opener`, `ToDoDataSourceContext` → `ToDo`). 대소문자 무관, 전체 이름도 받는다.
+  패키지끼리 겹치면 전체 이름을 써야 한다. 클래스 이름을 바꾸면 키도 바뀌는 약점이 있어서 명시적 키가 백로그에 있다.
+- **데이터소스는 맨 위에 key 로 선언하고 `"@key"` 로 가리킨다** (D-11). Guid 를 AI 가 만들 필요가 없다. 참조 옵션의 타입이 맞는지도 검사한다.
+  내보낼 때는 위젯이 가리키는 데이터소스만 내보내고 Guid 를 `@key` 로 바꾼다.
+  가져올 때는 선언된 데이터소스만 같은 Id 끼리 교체/추가하고, **선언되지 않은 기존 데이터소스는 지우지 않는다**. 레이아웃 파일 하나로 사용자 데이터를 잃지 않게 하려는 것이다.
+- **틀린 곳은 예외가 아니라 경로가 붙은 진단으로** (D-12). 예: `error: projects[0].workflows[0].widgets[2].width: must be between 1 and 8 …`.
+  모든 문제를 한 번에 모아 돌려주고, 오류가 하나라도 있으면 아무것도 쓰지 않는다. 모르는 키는 오류다(오타를 조용히 넘기지 않으려고). 위젯 타입 오타에는 비슷한 이름을 제안한다.
+- **위치는 생략할 수 있다.** 위치를 준 위젯을 먼저 놓고(겹침 검사), 나머지는 순서대로 위→아래, 왼→오른쪽 첫 빈자리에 둔다.
+  자동 배치 결과를 AI 가 화면 없이 확인할 수 있도록 검증이 통과하면 미리보기 격자를 출력한다.
+- **가져오기는 앱이 꺼진 상태에서만** (D-13). 앱이 종료할 때 메모리 상태로 파일을 덮어쓰기 때문이다. 가져오기 전에 상태 파일을 `.bak` 으로 백업한다.
+  실행 중 적용은 백로그에 있다.
+- 변환기·카탈로그·스키마는 UI 와 무관한 `Contracts.Utils` 에 두어 리눅스 CI 에서 단위 테스트한다.
+
+## 8. 빌드, 테스트, 배포
+
+- 빌드: `dotnet build Corathing.sln`. 리눅스에서는 `-p:EnableWindowsTargeting=true` 가 필요하다.
+- 테스트: [tests/Corathing.Contracts.Utils.Tests](../tests/Corathing.Contracts.Utils.Tests/) (xUnit v3). .NET 10 SDK 는 예전 VSTest 실행 방식을 지원하지 않아
+  [global.json](../global.json) 에서 Microsoft.Testing.Platform 을 지정했다(D-7). `dotnet test --project tests/…` 로 실행한다.
+- CI([ci.yml](../.github/workflows/ci.yml)): restore → Debug 빌드 → 테스트 → Release 게시 → 게시 결과에 실행 파일·위젯 DLL·appsettings 가 있는지 검사.
+  위젯 DLL 이 빠지는 문제를 다시 놓치지 않으려고 마지막 검사를 넣었다.
+- CD([cd.yml](../.github/workflows/cd.yml)): `v*` 태그(또는 수동 실행) → self-contained 게시 → zip → GitHub Release(D-3).
+- 버전: [version.json](../version.json) (Nerdbank.GitVersioning).
+
+## 9. 문서를 어떻게 유지하나
+
+(D-17)
+
+| 문서 | 역할 | 언제 고치나 |
+|---|---|---|
+| 코드와 테스트 | **명세**. 동작·값의 기준 | — |
+| 이 백서 | 지금 코드가 왜 이렇게 생겼는지, 결정 중심 | 구조나 결정을 바꾸는 커밋에서 같이 |
+| [backlog.md](backlog.md) | 할 일, 아이디어, 발견한 문제. **추가만 하고 지우지 않음** | 할 일이 생기거나 끝날 때마다 |
+| [CLAUDE.md](../CLAUDE.md) | AI 에이전트 작업 지침(빌드 명령, 함정, 문서 규칙) | 작업 방식이 바뀔 때 |
+| [README.md](../README.md) | 처음 보는 사람용 소개 | 큰 변화가 있을 때 |
+| [history/](history/) | 작업 회고. 당시 기록이라 고치지 않음 | — |
+
+## 10. 지금 없는 것
+
+위젯 간 메시지(`OnMessage`), NavigationService, 서버/인증 실구현, 실행 중 레이아웃 적용, WebQuery 위젯 등은 아직 없다. 목록과 순서는 [백로그](backlog.md)를 본다.
+
+---
+
+## 11. 결정 기록
+
+새 결정은 맨 아래에 번호를 이어 붙인다. 바뀐 결정은 지우지 않고 상태를 "대체됨(D-n)" 으로 바꾸고 새 번호를 단다.
+
+| 번호 | 날짜 | 결정 | 이유 | 버린 대안 | 상태 |
+|---|---|---|---|---|---|
+| D-1 | 2026-04 | 실행 파일은 위젯을 DLL Reference 로 참조하고 실행할 때 리플렉션으로 읽는다 | 위젯은 플러그인. 컴파일 의존이 없어야 써드파티와 같은 경로로 로드 | ProjectReference | 유지 |
+| D-2 | 2026-04 | `.resx` 접근 클래스는 손으로 쓴 얇은 래퍼 | 실제로 `ResourceManager` 만 쓰고, 자동 생성 파일의 diff 를 숨기던 관습을 없애려고 | `*.Designer.cs` 자동 생성 | 유지 |
+| D-3 | 2026-04 | 배포는 self-contained zip 하나를 GitHub Release 로 | 지금 규모에 충분. 스토어 배포는 필요해지면 별도 워크플로우 | MSIX/WAP 5채널 매트릭스 | 유지 |
+| D-4 | 2026-12-15 | Neon 테마를 기본값으로. 서드파티 키는 오버레이로 덮고 창 배경 효과는 끔 | 원하는 기본 스타일. 라이브러리마다 색 키가 달라 마지막에 덮는 방식이 단순 | 라이브러리별 테마 파일 복제 | 유지 |
+| D-5 | 2026-12-16 | 복제하면 위젯은 새 Id 로 깊은 복사, 데이터소스는 공유 | 복제한 워크플로우가 같은 할 일 목록 등을 이어서 보는 게 자연스러움 | 데이터소스까지 복사 | 유지 |
+| D-6 | 2026-12-16 | 위젯 빌드는 참조 해석 전에, 위젯 출력 폴더는 빌드/게시 후 앱 폴더로 복사하는 MSBuild 타깃 | 예전 타깃은 컴파일 뒤에 돌아 단독 게시가 실패했고, `Private=false` 로 DLL 이 복사되지 않아 실행 시 위젯 로드 실패 | 솔루션 빌드 순서에 기대기 | 유지 |
+| D-7 | 2026-12-16 | 테스트는 xUnit v3 + Microsoft.Testing.Platform, UI 무관 로직부터 | .NET 10 SDK 가 VSTest 모드를 지원하지 않음. net10.0 라이브러리는 리눅스 CI 에서 돎 | VSTest | 유지 |
+| D-8 | 2026-12-16 | 내부 저장 파일은 그대로 두고 그 위에 레이아웃 매니페스트(작성용 문서)와 검증 관문을 둔다 | AI 에게 어려운 건 내부 파일의 구조. 마이그레이션 없이 앱/위젯 코드에 영향 없음 | 내부 파일을 YAML 로 전환, 내부 구조 개편 | 유지 |
+| D-9 | 2026-12-16 | YAML 은 작성용 기본 포맷, 데이터 모델은 JSON 하나(따옴표 없는 값만 타입 추론) | 쓰기 쉽고 짧고 주석 가능. JSON Schema 를 두 포맷에 같이 적용 | TOML, YAML 전용 모델 | 유지 |
+| D-10 | 2026-12-16 | 매니페스트 타입은 클래스 이름에서 접미사를 뗀 짧은 키 | 속성을 바꾸지 않고 바로 쓸 수 있음 | 전체 클래스 이름만 | 임시 — 명시적 키로 대체 예정(백로그) |
+| D-11 | 2026-12-16 | 데이터소스는 매니페스트 맨 위에 key 로 선언, 옵션에서 `"@key"`. 가져올 때 선언된 것만 교체/추가하고 나머지는 지우지 않음 | AI 가 Guid 를 만들 필요 없음. 레이아웃 파일로 사용자 데이터를 잃지 않음 | Guid 직접 기입, Replace 시 데이터소스 전체 교체 | 유지 |
+| D-12 | 2026-12-16 | 매니페스트 문제는 경로가 붙은 진단으로 모두 모아 돌려주고, 오류가 있으면 아무것도 쓰지 않음 | AI 가 스스로 고칠 수 있게. 반쯤 적용된 상태를 만들지 않음 | 첫 오류에서 예외 | 유지 |
+| D-13 | 2026-12-16 | 레이아웃 가져오기는 앱이 꺼진 상태에서만, 가져오기 전 백업 | 앱이 종료할 때 메모리 상태로 덮어씀 | 실행 중 파일 수정 | 임시 — 실행 중 적용 예정(백로그) |
+| D-14 | 2026-12-16 | 저장된 데이터소스는 처음 조회될 때 한꺼번에 복원 | 패키지가 읽힌 뒤여야 타입을 앎. 시작 단계를 늘리지 않음 | 시작할 때 별도 복원 단계 | 유지 |
+| D-15 | 2026-12-16 | 로드되지 않은 위젯 타입은 건너뛰고 상태는 보존 | 플러그인 하나 때문에 앱 전체가 죽지 않게 | 시작 실패, 상태에서 삭제 | 유지 |
+| D-16 | 2026-12-16 | Monaco 코드 에디터 위젯 제거 | 넣으려던 기능을 접음. 13MB 자산 제거 | 유지·확장 | 유지 |
+| D-17 | 2026-12-16 | 코드가 명세, 설계 기준도 코드. 백로그는 추가만, 백서는 코드에 맞춰 결정 중심으로 | 문서가 코드와 어긋나는 걸 막고, 지난 결정과 할 일의 이력을 남김 | todo/roadmap/milestones/주요요소/설계 문서 분산 | 유지 |
