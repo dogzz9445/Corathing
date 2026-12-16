@@ -22,6 +22,11 @@
     <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\SystemMetrics\SystemMetricsSnapshot.cs" Link="Linked\SystemMetricsSnapshot.cs" />
     <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Metrics\MetricValueExtractor.cs" Link="Linked\MetricValueExtractor.cs" />
     <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Variables\VariableDefinition.cs" Link="Linked\VariableDefinition.cs" />
+    <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\Widgets\Sliders\SliderMath.cs" Link="Linked\SliderMath.cs" />
+    <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Sockets\SocketPayload.cs" Link="Linked\SocketPayload.cs" />
+    <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Sockets\SocketDataSourceOption.cs" Link="Linked\SocketDataSourceOption.cs" />
+    <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Sockets\SocketDataSourceOptionContext.cs" Link="Linked\SocketDataSourceOptionContext.cs" />
+    <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Sockets\SocketDataSourceContext.cs" Link="Linked\SocketDataSourceContext.cs" />
   </ItemGroup>
 
   <ItemGroup>

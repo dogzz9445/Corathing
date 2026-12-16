@@ -45,8 +45,8 @@ Piping through `Out-String` makes PowerShell wait for the GUI-subsystem exe and 
      (for example `toDoDataSourceId: "@work"`). Two widgets that should show the same list point to the same key;
      separate lists need separate keys. Omit the option to let the widget use the first data source of that type.
    - Quote strings that look like numbers, booleans, colors or references: `name: "2026"`, `background: "#112233"`, `"@work"`.
-   - **Live data sources** (types whose class extends `LiveDataSourceContext`, e.g. `SystemMetrics`, `Metric`, `Variables`) expose
-     named *points* (values) and *actions* (things to do). Generic widgets such as `ValueTile`, `ActionButton` and `Toggle`
+   - **Live data sources** (types whose class extends `LiveDataSourceContext`, e.g. `SystemMetrics`, `Metric`, `Variables`, `Socket`) expose
+     named *points* (values) and *actions* (things to do). Generic widgets such as `ValueTile`, `ActionButton`, `Toggle` and `Slider`
      accept any of them (the catalog lists every allowed type) and name the point or action by id
      (`point: cpu`, `action: refresh`). The catalog does not list point/action ids yet: read them from the data source
      class comment (for example `src/Widgets/Corathing.Widgets.Basics/DataSources/SystemMetrics/SystemMetricsDataSourceContext.cs`).
@@ -56,6 +56,11 @@ Piping through `Out-String` makes PowerShell wait for the GUI-subsystem exe and 
      writable point with the same id. A `Toggle` widget flips a Boolean point (`point: lights`); `ValueTile` shows any
      of them; `ActionButton` can call `set` with `arguments: { point: fan, value: "3" }`. Variable ids start with a letter
      and use letters, digits, `_ - .` only; invalid or duplicate ones are dropped without a validator error.
+     A `Slider` widget sets a Number point (`point: volume`, optional `minimum`/`maximum`/`step`).
+   - A `Socket` data source (`protocol: Tcp|Udp`, `host`, `port`, `format: Text|Hex`, `lineEnding: None|Lf|CrLf`) talks to a
+     device or server. Points: `connected` (writable, so a `Toggle` on it connects/disconnects), `received`, `sent`, `status`.
+     Send with an `ActionButton`: `action: send`, `arguments: { value: "PING" }`. It connects automatically while a widget
+     shows it; only add one for an address the user gave you.
    - A `Metric` data source with `kind: Command` runs a program on the user's PC every interval. Only write one when
      the user asked for that command, and show the command in your summary before importing.
 4. **Validate until clean, then check the preview.** Run `--validate-layout`. Each problem is one line:

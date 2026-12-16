@@ -12,4 +12,5 @@
 - Value Tile (값 타일)
 - Action Button (액션 버튼)
 - Toggle (토글)
+- Slider (슬라이더)
 - 
