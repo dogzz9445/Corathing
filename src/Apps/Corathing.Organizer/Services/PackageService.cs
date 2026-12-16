@@ -146,13 +146,13 @@ public class PackageService : IPackageService
     /// <summary>
     /// <inheritdoc/>
     /// </summary>
-    public DataSourceContext? CreateDataSourceContext(string? contextTypeFullName)
+    public DataSourceContext? CreateDataSourceContext(string? contextTypeFullName, DataSourceState? state = null)
     {
         if (string.IsNullOrEmpty(contextTypeFullName))
             return null;
         if (!_dataSourceGenerator.TryGetValue(contextTypeFullName, out var dataSourceGenerator))
             return null;
-        return dataSourceGenerator.CreateDataSource();
+        return dataSourceGenerator.CreateDataSource(state);
     }
 
     /// <summary>

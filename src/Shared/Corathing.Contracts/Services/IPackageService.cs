@@ -36,7 +36,10 @@ public interface IPackageService
     // Data Sources
     // --------------------------------------------------------------------
     List<ICoraDataSourceInfo> GetAvailableDataSources();
-    DataSourceContext? CreateDataSourceContext(string? contextTypeFullName);
+    /// <summary>
+    /// 데이터소스 컨텍스트를 만든다. state 를 주면 저장된 상태(디스크에서 읽은 것 포함)로 복원하고, 없으면 새 상태를 만든다.
+    /// </summary>
+    DataSourceContext? CreateDataSourceContext(string? contextTypeFullName, DataSourceState? state = null);
     Type? GetDataSourceCustomSettingsType(string? contextTypeFullName);
     CustomSettingsContext? CreateDataSourceSettingsContext(string? contextTypeFullName);
     Type? GetDataSourceSettingsContextType(string? contextTypeFullName);

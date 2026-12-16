@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 using Corathing.Contracts.Bases;
@@ -35,6 +36,15 @@ public class CoraDataSourceGenerator(IServiceProvider services)
         var context = Activator.CreateInstance(Info.DataSourceType) as DataSourceContext;
 
         ArgumentNullException.ThrowIfNull(context);
+
+        // 디스크에서 읽은 상태의 옵션은 JsonElement 이므로 옵션 타입으로 맞춘다 (위젯 생성기와 같은 규칙).
+        if (dataSourceState != null && Info.OptionType != null && !Info.OptionType.IsInstanceOfType(dataSourceState.CustomSettigns))
+        {
+            dataSourceState.CustomSettigns = dataSourceState.CustomSettigns == null
+                ? CreateCustomOption()
+                : JsonSerializer.Deserialize(JsonSerializer.Serialize(dataSourceState.CustomSettigns), Info.OptionType)
+                  ?? CreateCustomOption();
+        }
 
         context.Initialize(services, dataSourceState ?? CreateState());
 
