@@ -31,26 +31,6 @@ public class SystemMetricsMathTests
     }
 
     [Theory]
-    [InlineData(0, "0 B")]
-    [InlineData(1023, "1023 B")]
-    [InlineData(1536, "1.5 KB")]
-    [InlineData(150 * 1024 * 1024, "150 MB")]
-    [InlineData(3.5 * 1024 * 1024 * 1024, "3.5 GB")]
-    public void FormatBytes_scales_by_1024(double bytes, string expected)
-    {
-        Assert.Equal(expected, SystemMetricsMath.FormatBytes(bytes));
-    }
-
-    [Fact]
-    public void Format_helpers_show_dash_for_missing_values()
-    {
-        Assert.Equal("-", SystemMetricsMath.FormatPercent(double.NaN));
-        Assert.Equal("-", SystemMetricsMath.FormatRate(double.NaN));
-        Assert.Equal("42%", SystemMetricsMath.FormatPercent(41.6));
-        Assert.Equal("2.0 KB/s", SystemMetricsMath.FormatRate(2048));
-    }
-
-    [Theory]
     [InlineData("c", @"C:\")]
     [InlineData("C:", @"C:\")]
     [InlineData(@"d:\", @"D:\")]
@@ -62,39 +42,19 @@ public class SystemMetricsMathTests
         Assert.Equal(expected, SystemMetricsMath.NormalizeDriveName(input));
     }
 
-    [Fact]
-    public void FindDrive_falls_back_to_system_drive()
+    [Theory]
+    [InlineData(@"C:\", "disk.C")]
+    [InlineData("d", "disk.D")]
+    [InlineData(@"C:\Mount\Data\", "disk.CMountData")]
+    public void DrivePointId_is_stable_for_any_spelling(string name, string expected)
     {
-        var snapshot = new SystemMetricsSnapshot(
-            DateTime.Now, 0, 0, 0, 0, 0, 0,
-            [new DriveUsage(@"C:\", 100, 40), new DriveUsage(@"D:\", 200, 50)]);
-
-        Assert.Equal(@"D:\", snapshot.FindDrive("d", @"C:\")?.Name);
-        Assert.Equal(@"C:\", snapshot.FindDrive(null, @"C:\")?.Name);
-        Assert.Null(snapshot.FindDrive("Z", @"C:\"));
-        Assert.Equal(60, snapshot.FindDrive(null, @"C:\")!.UsedPercent);
+        Assert.Equal(expected, SystemMetricsMath.DrivePointId(name));
     }
 
     [Fact]
-    public void MetricHistory_keeps_latest_values_in_order()
+    public void DriveUsage_computes_used_percent()
     {
-        var history = new MetricHistory(3);
-        history.Add(1);
-        history.Add(2);
-        Assert.Equal([1, 2], history.ToArray());
-
-        history.Add(3);
-        history.Add(4);
-        Assert.Equal([2, 3, 4], history.ToArray());
-
-        history.Resize(2);
-        Assert.Equal([3, 4], history.ToArray());
-
-        history.Resize(4);
-        history.Add(5);
-        Assert.Equal([3, 4, 5], history.ToArray());
-
-        history.Clear();
-        Assert.Empty(history.ToArray());
+        Assert.Equal(60, new DriveUsage(@"C:\", 100, 40).UsedPercent);
+        Assert.Equal(0, new DriveUsage(@"C:\", 0, 0).UsedPercent);
     }
 }

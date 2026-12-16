@@ -439,15 +439,25 @@ public sealed class LayoutManifestConverter
             {
                 Error(result, at, $"unknown data source '{text}'. Declared: "
                     + (dataSourceKeys.Count == 0 ? "(none; add it under dataSources)" : string.Join(", ", dataSourceKeys.Keys.Select(k => "@" + k))));
+                // 같은 자리에서 "Guid 로 바꿀 수 없음" 오류가 또 나지 않게 비운다 (오류가 있으면 어차피 쓰지 않는다).
+                copy ??= (JsonObject)options.DeepClone();
+                copy[entry.Key] = null;
                 continue;
             }
 
             if (_dataSources.TryResolve(dataSource.CoreSettings.TypeName, out var dataSourceInfo, out _) && dataSourceInfo != null
                 && attribute.DataSourceType != null && !attribute.DataSourceType.IsAssignableFrom(dataSourceInfo.DataSourceType))
             {
-                var expected = _dataSources.All.FirstOrDefault(i => attribute.DataSourceType.IsAssignableFrom(i.DataSourceType));
+                var expected = _dataSources.All
+                    .Where(i => attribute.DataSourceType.IsAssignableFrom(i.DataSourceType))
+                    .Select(i => _dataSources.GetPreferredKey(i))
+                    .ToList();
                 Error(result, at, $"'{text}' is a {_dataSources.GetPreferredKey(dataSourceInfo)} data source, but this option needs "
-                    + (expected != null ? _dataSources.GetPreferredKey(expected) : attribute.DataSourceType.Name) + ".");
+                    + (expected.Count == 0 ? attribute.DataSourceType.Name
+                        : expected.Count == 1 ? expected[0]
+                        : "one of " + string.Join(", ", expected)) + ".");
+                copy ??= (JsonObject)options.DeepClone();
+                copy[entry.Key] = null;
                 continue;
             }
 

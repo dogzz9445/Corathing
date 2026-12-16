@@ -45,6 +45,14 @@ Piping through `Out-String` makes PowerShell wait for the GUI-subsystem exe and 
      (for example `toDoDataSourceId: "@work"`). Two widgets that should show the same list point to the same key;
      separate lists need separate keys. Omit the option to let the widget use the first data source of that type.
    - Quote strings that look like numbers, booleans, colors or references: `name: "2026"`, `background: "#112233"`, `"@work"`.
+   - **Live data sources** (types whose class extends `LiveDataSourceContext`, e.g. `SystemMetrics`, `Metric`) expose
+     named *points* (values) and *actions* (things to do). Generic widgets such as `ValueTile` and `ActionButton`
+     accept any of them (the catalog lists every allowed type) and name the point or action by id
+     (`point: cpu`, `action: refresh`). The catalog does not list point/action ids yet: read them from the data source
+     class comment (for example `src/Widgets/Corathing.Widgets.Basics/DataSources/SystemMetrics/SystemMetricsDataSourceContext.cs`).
+     If the id is wrong the widget shows the available ids; the validator does not check them.
+   - A `Metric` data source with `kind: Command` runs a program on the user's PC every interval. Only write one when
+     the user asked for that command, and show the command in your summary before importing.
 4. **Validate until clean, then check the preview.** Run `--validate-layout`. Each problem is one line:
    `error: projects[0].workflows[1].widgets[2].width: must be between 1 and 8 …`. Fix exactly the reported path and
    validate again. When it passes, the output draws each workflow as a letter grid with a legend

@@ -23,16 +23,4 @@ public sealed record SystemMetricsSnapshot(
     long MemoryTotalBytes,
     double NetworkReceiveBytesPerSecond,
     double NetworkSendBytesPerSecond,
-    IReadOnlyList<DriveUsage> Drives)
-{
-    /// <summary>
-    /// 이름이 비어 있으면 시스템 드라이브. 이름은 "C", "C:", "C:\" 어느 형태든 된다.
-    /// </summary>
-    public DriveUsage? FindDrive(string? name, string? systemDriveName)
-    {
-        var wanted = SystemMetricsMath.NormalizeDriveName(string.IsNullOrWhiteSpace(name) ? systemDriveName : name);
-        if (wanted == null)
-            return Drives.FirstOrDefault();
-        return Drives.FirstOrDefault(d => SystemMetricsMath.NormalizeDriveName(d.Name) == wanted);
-    }
-}
+    IReadOnlyList<DriveUsage> Drives);
