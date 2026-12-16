@@ -49,7 +49,7 @@ public class MetricDataSourceContext : LiveDataSourceContext
 
     private static readonly LiveActionInfo[] SupportedActions =
     [
-        new("refresh", "Refresh", "Fetch the value once now."),
+        new(LiveActions.Refresh, "Refresh", "Fetch the value once now."),
     ];
 
     private readonly SemaphoreSlim _fetchLock = new(1, 1);

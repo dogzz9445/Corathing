@@ -1,0 +1,76 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:Corathing.Widgets.Basics.DataSources.Variables"
+                    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                    xmlns:settings="clr-namespace:Corathing.UI.WPF.Controls;assembly=Corathing.UI.WPF">
+
+    <!-- 데이터소스 관리 화면: 컨텍스트 자체 -->
+    <DataTemplate DataType="{x:Type local:VariablesDataSourceContext}">
+        <StackPanel />
+    </DataTemplate>
+
+    <!-- 데이터소스 설정: 변수 목록 -->
+    <DataTemplate DataType="{x:Type local:VariablesDataSourceOptionContext}">
+        <StackPanel>
+            <settings:SettingsBlock CategoryText="Variables:"
+                                    Header="Variables"
+                                    Description="id · name · kind · value · unit · min · max. Widgets refer to a variable by its id.">
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type local:VariableRowContext}">
+                                <StackPanel Margin="0 0 0 6">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="1.5*" />
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="1*" />
+                                            <ColumnDefinition Width="1*" />
+                                            <ColumnDefinition Width="1*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Grid.Column="0" Margin="0 0 4 0" ToolTip="id" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" />
+                                        <TextBox Grid.Column="1" Margin="0 0 4 0" ToolTip="name" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                                        <ComboBox Grid.Column="2" Margin="0 0 4 0" ToolTip="kind"
+                                                  ItemsSource="{Binding DataContext.Kinds, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                  SelectedItem="{Binding Kind}" />
+                                        <TextBox Grid.Column="3" Margin="0 0 4 0" ToolTip="value" Text="{Binding ValueText, UpdateSourceTrigger=LostFocus}" />
+                                        <TextBox Grid.Column="4" Margin="0 0 4 0" ToolTip="unit" Text="{Binding Unit, UpdateSourceTrigger=LostFocus}" />
+                                        <TextBox Grid.Column="5" Margin="0 0 4 0" ToolTip="minimum" Text="{Binding Minimum, UpdateSourceTrigger=LostFocus}" />
+                                        <TextBox Grid.Column="6" Margin="0 0 4 0" ToolTip="maximum" Text="{Binding Maximum, UpdateSourceTrigger=LostFocus}" />
+                                        <ui:Button Grid.Column="7"
+                                                   Style="{StaticResource IconButton24}"
+                                                   Icon="{ui:SymbolIcon Delete24}"
+                                                   ToolTip="Remove"
+                                                   Command="{Binding DataContext.RemoveVariableCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                   CommandParameter="{Binding}" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding Error}" Foreground="#FF4D6A" FontSize="11">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Error}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding Problems}" Foreground="#FF4D6A" FontSize="11" TextWrapping="Wrap" />
+                    <ui:Button HorizontalAlignment="Left"
+                               Margin="0 4 0 0"
+                               Icon="{ui:SymbolIcon Add24}"
+                               Content="Add variable"
+                               Command="{Binding AddVariableCommand}" />
+                </StackPanel>
+            </settings:SettingsBlock>
+        </StackPanel>
+    </DataTemplate>
+
+</ResourceDictionary>

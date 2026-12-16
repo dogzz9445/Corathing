@@ -11,4 +11,5 @@
 - System Monitor (시스템 리소스)
 - Value Tile (값 타일)
 - Action Button (액션 버튼)
+- Toggle (토글)
 - 

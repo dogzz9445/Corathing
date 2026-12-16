@@ -99,9 +99,10 @@ Organizer (Package/DataSource 서비스) → Organizer.WPF (DI, 뷰, 뷰모델)
 실시간 값이나 조작이 있는 데이터소스는 `LiveDataSourceContext` 를 상속한다 (포인트 = 읽기 전용 값, 액션 = 쓰기·명령, 배경: [백서 4장](docs/whitepaper.md)).
 - 값은 `Hub.SetPoints(...)` 로 선언하고 `Hub.Publish(...)` 로 낸다. 갱신은 `OnStartLive`/`OnStopLive` 사이에만. `OnDestroy` 를 덮어쓰면 `base.OnDestroy()` 를 부른다.
 - 포인트·액션 id 는 클래스 XML 주석에 적는다 (카탈로그에 아직 안 나옴, 매니페스트를 쓰는 AI 가 거기서 읽음).
+- 쓰기는 표준 액션 이름(`LiveActions.Set`/`Toggle`, 인자 `point`/`value`)을 쓰고, 바꿀 수 있는 포인트는 `Writable: true` 로 표시한다. 그래야 토글 같은 범용 위젯이 붙는다.
 - 구독하는 위젯은 `LiveWidgetContext` 를 상속하고 뷰 생성자에서 `LiveWidgetViewAttacher.Register(this)` — `OnCreate` 에서 구독하면 설정 창 미리보기 위젯이 구독을 놓지 않는다.
 - 범용 위젯의 옵션은 `[ReferenceCoraDataSourceProperty(typeof(LiveDataSourceContext))]` 로 기반 타입을 가리킨다.
-- `SystemMetricsMath.cs`, `SystemMetricsSnapshot.cs`, `MetricValueExtractor.cs` 는 테스트 프로젝트가 링크해서 리눅스에서 돌린다. WPF/Windows 타입을 넣지 말 것.
+- `SystemMetricsMath.cs`, `SystemMetricsSnapshot.cs`, `MetricValueExtractor.cs`, `VariableDefinition.cs` 는 테스트 프로젝트가 링크해서 리눅스에서 돌린다. WPF/Windows 타입을 넣지 말 것.
 
 ### 서비스 레이어 (Organizer.WPF DI)
 

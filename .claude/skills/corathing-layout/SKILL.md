@@ -45,12 +45,17 @@ Piping through `Out-String` makes PowerShell wait for the GUI-subsystem exe and 
      (for example `toDoDataSourceId: "@work"`). Two widgets that should show the same list point to the same key;
      separate lists need separate keys. Omit the option to let the widget use the first data source of that type.
    - Quote strings that look like numbers, booleans, colors or references: `name: "2026"`, `background: "#112233"`, `"@work"`.
-   - **Live data sources** (types whose class extends `LiveDataSourceContext`, e.g. `SystemMetrics`, `Metric`) expose
-     named *points* (values) and *actions* (things to do). Generic widgets such as `ValueTile` and `ActionButton`
+   - **Live data sources** (types whose class extends `LiveDataSourceContext`, e.g. `SystemMetrics`, `Metric`, `Variables`) expose
+     named *points* (values) and *actions* (things to do). Generic widgets such as `ValueTile`, `ActionButton` and `Toggle`
      accept any of them (the catalog lists every allowed type) and name the point or action by id
      (`point: cpu`, `action: refresh`). The catalog does not list point/action ids yet: read them from the data source
      class comment (for example `src/Widgets/Corathing.Widgets.Basics/DataSources/SystemMetrics/SystemMetricsDataSourceContext.cs`).
      If the id is wrong the widget shows the available ids; the validator does not check them.
+   - For switches and settings with no outside device, use a `Variables` data source: list `variables`
+     (`id`, `name`, `kind: Boolean|Number|Text`, `value`, `unit`, `minimum`, `maximum`); each variable becomes a
+     writable point with the same id. A `Toggle` widget flips a Boolean point (`point: lights`); `ValueTile` shows any
+     of them; `ActionButton` can call `set` with `arguments: { point: fan, value: "3" }`. Variable ids start with a letter
+     and use letters, digits, `_ - .` only; invalid or duplicate ones are dropped without a validator error.
    - A `Metric` data source with `kind: Command` runs a program on the user's PC every interval. Only write one when
      the user asked for that command, and show the command in your summary before importing.
 4. **Validate until clean, then check the preview.** Run `--validate-layout`. Each problem is one line:

@@ -64,6 +64,7 @@ public sealed record LiveValue(
 /// </summary>
 /// <param name="Id">데이터소스 안에서 고유한 id. 매니페스트의 위젯 옵션에 그대로 적는다 (예: "cpu", "value").</param>
 /// <param name="Unit">"%", "B", "B/s", "ms" 는 표시할 때 단위에 맞게 줄여 쓴다. 그 외는 값 뒤에 그대로 붙인다.</param>
+/// <param name="Writable">이 포인트를 <see cref="LiveActions.Set"/> 액션으로 바꿀 수 있다. 쓰기 경로는 따로 없고 액션뿐이다.</param>
 public sealed record LivePointInfo(
     string Id,
     string Name,
@@ -71,7 +72,8 @@ public sealed record LivePointInfo(
     string? Unit = null,
     double? Minimum = null,
     double? Maximum = null,
-    string? Description = null);
+    string? Description = null,
+    bool Writable = false);
 
 public sealed record LivePointUpdate(string PointId, LiveValue Value);
 
@@ -85,6 +87,26 @@ public sealed record LiveActionInfo(
     string Name,
     string? Description = null,
     IReadOnlyList<LiveActionParameter>? Parameters = null);
+
+/// <summary>
+/// 여러 데이터소스가 같은 뜻으로 쓰는 액션 id 와 인자 이름. 이 관례를 따르면 토글·입력 같은 범용 위젯이 그대로 붙는다.
+/// </summary>
+public static class LiveActions
+{
+    /// <summary>지금 값을 다시 읽는다. 인자 없음.</summary>
+    public const string Refresh = "refresh";
+
+    /// <summary>쓸 수 있는 포인트(<see cref="LivePointInfo.Writable"/>)의 값을 바꾼다. 인자: <see cref="PointArgument"/>, <see cref="ValueArgument"/>.</summary>
+    public const string Set = "set";
+
+    /// <summary>참거짓 포인트를 뒤집는다. 인자: <see cref="PointArgument"/>.</summary>
+    public const string Toggle = "toggle";
+
+    public const string PointArgument = "point";
+
+    /// <summary>값은 글자로 넘긴다 ("true", "42", "abc"). 데이터소스가 포인트 종류에 맞게 해석한다.</summary>
+    public const string ValueArgument = "value";
+}
 
 public sealed record LiveActionResult(bool Success, string? Message = null)
 {

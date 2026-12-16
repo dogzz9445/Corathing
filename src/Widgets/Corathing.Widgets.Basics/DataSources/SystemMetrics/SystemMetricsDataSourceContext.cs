@@ -52,7 +52,7 @@ public class SystemMetricsDataSourceContext : LiveDataSourceContext
 
     private static readonly LiveActionInfo[] SupportedActions =
     [
-        new("refresh", "Refresh", "Measure once now."),
+        new(LiveActions.Refresh, "Refresh", "Measure once now."),
     ];
 
     private readonly SystemMetricsSampler _sampler = new();

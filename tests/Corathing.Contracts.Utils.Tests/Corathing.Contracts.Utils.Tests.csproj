@@ -21,6 +21,7 @@
     <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\SystemMetrics\SystemMetricsMath.cs" Link="Linked\SystemMetricsMath.cs" />
     <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\SystemMetrics\SystemMetricsSnapshot.cs" Link="Linked\SystemMetricsSnapshot.cs" />
     <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Metrics\MetricValueExtractor.cs" Link="Linked\MetricValueExtractor.cs" />
+    <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Variables\VariableDefinition.cs" Link="Linked\VariableDefinition.cs" />
   </ItemGroup>
 
   <ItemGroup>

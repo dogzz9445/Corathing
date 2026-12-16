@@ -77,6 +77,25 @@ public class LiveDataTests
     }
 
     [Fact]
+    public void Hub_does_not_deliver_values_published_on_start_twice_or_replay_stale_ones()
+    {
+        LiveDataHub? hub = null;
+        hub = new LiveDataHub(() => hub!.Publish("cpu", LiveValue.FromNumber(2)), () => { });
+        hub.SetPoints(Points);
+        hub.Publish("cpu", LiveValue.FromNumber(1));
+        hub.Publish("ok", LiveValue.FromBoolean(true));
+
+        var received = new List<(string, string)>();
+        hub.Subscribe(null, u => received.Add((u.PointId, u.Value.ToString())));
+
+        // 시작하며 낸 cpu=2 한 번, 그대로인 ok 는 다시 보내 줌. 옛 cpu=1 은 오지 않는다.
+        Assert.Equal(2, received.Count);
+        Assert.Single(received, r => r.Item1 == "cpu");
+        Assert.Equal(2, hub.GetLatest("cpu")!.Number);
+        Assert.Single(received, r => r.Item1 == "ok");
+    }
+
+    [Fact]
     public void Hub_drops_values_of_removed_points_and_reports_point_changes()
     {
         var hub = new LiveDataHub();

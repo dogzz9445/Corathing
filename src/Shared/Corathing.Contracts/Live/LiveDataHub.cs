@@ -93,13 +93,17 @@ public sealed class LiveDataHub
         _context ??= SynchronizationContext.Current;
 
         var subscription = new Subscription(this, pointId, onUpdate);
+        // 시작하면서 낸 값은 보통 알림으로 이미 받으므로, 시작 전부터 있던 값만 다시 보내 준다.
+        var existing = _latest.ToList();
         _subscriptions.Add(subscription);
         if (_subscriptions.Count == 1)
             Run(_onStart, "start");
 
-        foreach (var (id, value) in _latest.ToList())
+        foreach (var (id, value) in existing)
         {
-            if (pointId == null || pointId == id)
+            // 시작하면서 새 값으로 바뀐 포인트는 이미 새 값을 받았다. 옛 값을 뒤늦게 보내면 화면이 되돌아간다.
+            if ((pointId == null || pointId == id)
+                && _latest.TryGetValue(id, out var current) && ReferenceEquals(current, value))
                 Deliver(subscription, new LivePointUpdate(id, value));
         }
         return subscription;

@@ -88,9 +88,12 @@ Organizer → Organizer.WPF       패키지·데이터소스 서비스 / 실행 
 - **실시간 데이터소스** — [LiveDataSourceContext](../src/Shared/Corathing.Contracts/DataContexts/LiveDataSourceContext.cs) 를 상속한다.
   공통 계약([ILiveDataSource](../src/Shared/Corathing.Contracts/Live/ILiveDataSource.cs))이 있어서, 계약만 아는 위젯은 어떤 실시간 데이터소스에든 붙는다.
   - **포인트**: 이름 붙은 값(숫자/글자/참거짓, 시각, 실패 이유). 읽기 전용이고, 구독하면 바뀔 때마다 알림을 받는다. 최근 값과 이력이 남는다.
-  - **액션**: 데이터소스에 시키는 일(`refresh`, 나중에는 `set`, `send` 등). 값을 바꾸는 일은 전부 액션이다.
+  - **액션**: 데이터소스에 시키는 일. 값을 바꾸는 일은 전부 액션이다.
+    공통 이름은 [LiveActions](../src/Shared/Corathing.Contracts/Live/LiveValue.cs) 에 있다: `refresh`(지금 다시 읽기), `set`(인자 `point`, `value`), `toggle`(인자 `point`).
+    포인트의 `Writable` 은 "`set`/`toggle` 로 바꿀 수 있다" 는 표시일 뿐이고, 실제 쓰기는 여전히 액션으로만 간다(D-22).
   - 구독자가 있을 때만 값을 갱신한다. 공통 동작(구독 수 세기, 최근 값·이력, 다른 스레드에서 온 값을 UI 스레드로 넘기기)은 [LiveDataHub](../src/Shared/Corathing.Contracts/Live/LiveDataHub.cs) 가 맡는다.
-  - 지금 있는 것: 시스템 지표(`SystemMetrics`), 지표(`Metric`: URL 또는 명령 출력에서 값 하나). 범용 위젯: 값 타일(`ValueTile`), 액션 버튼(`ActionButton`). 시스템 리소스 위젯은 시스템 지표 전용 화면이다.
+  - 지금 있는 것: 시스템 지표(`SystemMetrics`), 지표(`Metric`: URL 또는 명령 출력에서 값 하나), 사용자 변수(`Variables`: 직접 정한 참거짓/숫자/글자 값, `set`/`toggle` 로 바꾸고 저장됨).
+    범용 위젯: 값 타일(`ValueTile`), 액션 버튼(`ActionButton`), 토글(`Toggle`: 참거짓 포인트를 보이고 바꿈, 쓸 수 없는 포인트면 표시등). 시스템 리소스 위젯은 시스템 지표 전용 화면이다.
 
 왜 이렇게 했나:
 
@@ -106,6 +109,9 @@ Organizer → Organizer.WPF       패키지·데이터소스 서비스 / 실행 
   ([LiveWidgetContext](../src/Widgets/Corathing.Widgets.Basics/Widgets/Lives/LiveWidgetContext.cs), D-19). 호스트가 표시/숨김을 알려 주게 되면 Contracts 로 옮긴다(백로그).
 - 시스템 지표는 Win32 API(`GetSystemTimes`, `GlobalMemoryStatusEx`)와 .NET 기본 API(`DriveInfo`, `NetworkInterface`)만 쓴다(D-18).
   Windows 에 의존하지 않는 계산(CPU 사용률, 속도, 값 추출, 표시 형식)은 따로 두어 리눅스 테스트에서 검증한다.
+- **쓰기는 표준 액션 이름으로 맞춘다** (D-22). 토글 위젯은 데이터소스가 무엇인지 모른 채 `toggle` 이 있으면 그것을, 없으면 `set`(현재 값의 반대)을 부른다.
+  그래서 사용자 변수든 나중의 시리얼·PLC 데이터소스든 이 두 액션만 맞추면 같은 위젯이 붙는다. 스위치는 누른 순간 모양만 바뀌고, 값은 데이터소스가 새 값을 내야 바뀐다(실패하면 되돌아감).
+  사용자 변수는 바깥 장치 없이 "조작 + 보기" 를 해 보는 가장 작은 예이기도 하다. 바뀐 값은 옵션에 그대로 저장되어 재시작해도 남는다.
 - 지표 데이터소스의 명령 실행은 허용한다(D-21). 사용자가 직접 정한 명령만 돈다는 전제인데, 매니페스트로 들어오면 그 전제가 깨질 수 있어 가져올 때 경고가 백로그에 있다.
 
 ## 5. 상태와 저장
@@ -243,3 +249,4 @@ AI 의 작업 흐름은 이렇다: 카탈로그 읽기 → (고칠 때는 현재
 | D-19 | 2026-12-16 | 실시간 값은 데이터소스가 재서 구독자에게 나눠 줌(참조 카운트로 시작/정지). 위젯은 뷰가 화면에 붙어 있는 동안만 구독 | 위젯이 여럿이어도 측정은 한 번. 미리보기 위젯이 측정을 붙잡지 않게 | 위젯마다 타이머, `OnCreate`/`OnDestroy` 에서 구독 | 대체됨(D-20) — 구독 방식은 그대로 D-20 계약에 들어감 |
 | D-20 | 2026-12-16 | 실시간 데이터소스 공통 계약을 Contracts 에: 포인트(읽기 전용 값, 구독, 이력) + 액션(쓰기·명령). 기준 모델은 Grafana 가 아니라 Home Assistant/OPC UA 식 상태 + 액션 | 계측뿐 아니라 조작까지. 어떤 데이터소스든 어떤 범용 위젯에든 붙음. 쓰기를 액션 하나로 다뤄 개념이 적음 | Grafana 식 읽기 전용 쿼리/패널, 쓰기 가능한 포인트, 위젯 간 메시지, MCP 를 내부 통로로 | 유지 |
 | D-21 | 2026-12-16 | 지표 데이터소스는 URL 호출과 명령 실행 둘 다 | 로컬 스크립트·CLI 가 가장 흔한 지표 원천 | URL 만 | 유지 — 매니페스트로 들어온 명령 경고 필요(백로그) |
+| D-22 | 2026-12-16 | 쓰기 액션 이름을 표준화(`set`: point+value, `toggle`: point). 포인트의 `Writable` 은 힌트일 뿐 쓰기는 액션으로만 | 범용 쓰기 위젯(토글 등)이 데이터소스 종류를 몰라도 붙음. D-20 의 "쓰기는 액션" 을 지키면서 위젯이 쓸 수 있는지 알 수 있음 | 데이터소스마다 자유 이름, 포인트에 직접 쓰기(`Write` 메서드) | 유지 |

@@ -1,0 +1,103 @@
+<UserControl x:Class="Corathing.Widgets.Basics.Widgets.Toggles.ToggleWidget"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:Corathing.Widgets.Basics.Widgets.Toggles"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=local:ToggleWidgetContext}"
+             d:DesignHeight="64" d:DesignWidth="128">
+    <Grid Margin="8 4">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0"
+                   Text="{Binding LabelText}"
+                   FontSize="11"
+                   FontWeight="SemiBold"
+                   TextTrimming="CharacterEllipsis"
+                   Foreground="{DynamicResource SecondaryHueMidBrush}" />
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 누를 수 있으면 스위치, 아니면 표시등 -->
+            <Viewbox Grid.Column="0"
+                     HorizontalAlignment="Left"
+                     MaxHeight="40">
+                <Grid>
+                    <ToggleButton x:Name="Switch"
+                                  IsChecked="{Binding IsOn, Mode=OneWay}"
+                                  Command="{Binding ToggleCommand}"
+                                  Focusable="False"
+                                  Style="{StaticResource MaterialDesignSwitchToggleButton}">
+                        <ToggleButton.Visibility>
+                            <Binding Path="CanToggle">
+                                <Binding.Converter>
+                                    <BooleanToVisibilityConverter />
+                                </Binding.Converter>
+                            </Binding>
+                        </ToggleButton.Visibility>
+                    </ToggleButton>
+                    <Ellipse Width="16" Height="16">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="{DynamicResource TextFillColorDisabledBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding CanToggle}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsOn}" Value="True" />
+                                            <Condition Binding="{Binding IsUnknown}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Fill" Value="{DynamicResource SecondaryHueMidBrush}" />
+                                    </MultiDataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsOn}" Value="False" />
+                                            <Condition Binding="{Binding IsUnknown}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Fill" Value="#FF4D6A" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                </Grid>
+            </Viewbox>
+
+            <TextBlock Grid.Column="1"
+                       Margin="8 0 0 0"
+                       VerticalAlignment="Center"
+                       Text="{Binding StateText}"
+                       FontSize="14"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Grid>
+
+        <TextBlock Grid.Row="2"
+                   Text="{Binding StatusText}"
+                   FontSize="10"
+                   TextTrimming="CharacterEllipsis"
+                   ToolTip="{Binding StatusText}"
+                   Foreground="#FF4D6A">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding StatusText}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+    </Grid>
+</UserControl>
