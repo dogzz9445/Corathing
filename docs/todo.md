@@ -23,7 +23,7 @@
 ## 3. State/Context 생명주기 정리
 
 - [ ] `ProjectContext`, `WorkflowContext` 생성 메소드 추가
-- [ ] `ProjectState`, `WorkflowState`, `WidgetState` 에 `Copy()` 메소드 추가
+- [x] `WidgetState.CloneAsNew()` 추가, `CloneWorkflow`/`CloneProject` 가 위젯까지 복사
 - [ ] `WidgetContext.Update` 에서 AppState 직접 업데이트 제거 → `WidgetState` 만 갱신
 - [ ] `IAppStateService` 가 상태 변경을 감지해서 저장하도록 재배선
 
@@ -35,11 +35,19 @@
 
 ## 5. 품질
 
-- [ ] 단위테스트 프로젝트 추가 (`Corathing.Tests`, xUnit)
-- [ ] CI 에 `dotnet test` 단계 추가
+- [x] 단위테스트 프로젝트 추가 (`tests/Corathing.Contracts.Utils.Tests`, xUnit v3 + Microsoft.Testing.Platform)
+- [x] CI 에 `dotnet test` 단계 추가
 - [ ] 핵심 서비스(`AppStateService`, `PackageService`, `DataSourceService`) 테스트 커버
 
 ---
+
+## 6. AI 레이아웃 매니페스트 (v2 후보, 상세: docs/design/ai-layout-manifest.md)
+
+- [ ] `[EntryCoraWidget]` 에 명시적 안정 key
+- [ ] 매니페스트에서 데이터소스 선언 + `@key` 참조
+- [ ] 실행 중 레이아웃 적용 (단일 인스턴스 파이프로 reload 요청)
+- [ ] 앱 UI 에 레이아웃 내보내기/가져오기 메뉴
+- [ ] `WebQueryOption.Urls` 필드 → 속성 전환, customSettingsType 등록
 
 ## Done
 

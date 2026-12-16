@@ -6,6 +6,9 @@ using System.Threading.Tasks;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
+using Corathing.Contracts.Attributes;
+using Corathing.Widgets.Basics.DataSources.WebSessions;
+
 namespace Corathing.Widgets.Basics.Widgets.WebPages;
 
 public enum WebPageViewMode
@@ -54,5 +57,6 @@ public class WebPageOption
     /// </summary>
     public WebPageTheme IndependentTheme { get; set; } = WebPageTheme.App;
 
+    [ReferenceCoraDataSourceProperty(typeof(WebSessionDataSourceContext))]
     public Guid? WebSessionDataSourceId { get; set; }
 }

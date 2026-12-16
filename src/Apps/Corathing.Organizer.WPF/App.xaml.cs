@@ -64,8 +64,20 @@ public partial class App : Application
             //Logger.LogError(args.Exception, "Unhandled exception occured");
         };
 
+        // AI/스크립트용 레이아웃 명령 (--export-layout 등). 창을 띄우지 않고 실행 후 종료한다.
+        var layoutCommand = LayoutCommandLine.Parse(e.Args);
+        if (layoutCommand.IsLayoutCommand)
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            if (layoutCommand.WritesState && IsAnotherInstanceRunning())
+            {
+                LayoutCommandLine.ReportAppRunning();
+                Shutdown(LayoutCommandLine.ExitAppRunning);
+                return;
+            }
+        }
         // 같은 이름의 다른 프로세스가 실행중인지 확인하고, 실행중이면 종료
-        if (CheckIfProcessExists())
+        else if (CheckIfProcessExists())
         {
             MessageBox.Show(
                 "Another instance of the application is already running.",
@@ -129,6 +141,12 @@ public partial class App : Application
         LocalizationService.Instance.RegisterStringResourceManager(
             "Corathing.Organizer.WPF",
             CorathingOrganizerLocalizationStringResources.ResourceManager);
+
+        if (layoutCommand.IsLayoutCommand)
+        {
+            Shutdown(await layoutCommand.RunAsync(Services));
+            return;
+        }
 
         // 저장된 언어 적용 (이전에는 저장만 되고 시작 시 반영되지 않았음)
         if (appPreferences.Language is ApplicationLanguage language && language != ApplicationLanguage.Unknown)
@@ -241,6 +259,12 @@ public partial class App : Application
     /// Checks if there is already an instance of Openhardwaremonitor running and brings up its window
     /// in case its minimized or as icon in taskbar
     /// </summary>
+    private static bool IsAnotherInstanceRunning()
+    {
+        Process thisInstance = Process.GetCurrentProcess();
+        return Process.GetProcessesByName(thisInstance.ProcessName).Length > 1;
+    }
+
     private static bool CheckIfProcessExists()
     {
         bool processExists = false;

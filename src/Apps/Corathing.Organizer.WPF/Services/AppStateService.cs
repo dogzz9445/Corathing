@@ -612,6 +612,32 @@ public class AppStateService : IAppStateService
         await PendingWriteAppState();
     }
 
+    public async Task FlushAsync()
+    {
+        await PendingWriteAppState();
+        // 다른 호출이 이미 저장 중이었다면(PendingWriteAppState 가 바로 반환) 그 저장이 끝날 때까지 기다린다.
+        while (_isPending || _isWriting)
+        {
+            await Task.Delay(1);
+        }
+    }
+
+    public string GetStateFilePath()
+        => Path.GetFullPath(GetOrganizerSettingsFilename());
+
+    public async Task<string?> BackupStateFileAsync()
+    {
+        var path = GetStateFilePath();
+        if (!File.Exists(path))
+            return null;
+
+        var backupPath = $"{path}.{DateTime.Now:yyyyMMdd-HHmmss}.bak";
+        await using var source = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        await using var target = File.Create(backupPath);
+        await source.CopyToAsync(target);
+        return backupPath;
+    }
+
     public async void UpdateForce()
     {
         await WrtieAppState();

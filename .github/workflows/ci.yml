@@ -44,7 +44,9 @@ jobs:
     - name: Build (Debug)
       run: dotnet build ${{ env.Solution_Path }} --configuration Debug --no-restore
 
-    # TODO: 단위 테스트 프로젝트가 추가되면 `dotnet test` 단계를 여기에 넣는다.
+    # global.json 이 Microsoft.Testing.Platform 러너를 지정한다 (.NET 10 SDK 는 VSTest 모드 미지원).
+    - name: Test
+      run: dotnet test --project tests/Corathing.Contracts.Utils.Tests/Corathing.Contracts.Utils.Tests.csproj --configuration Debug
 
     # Release 게시까지 해 봐야 위젯 플러그인 DLL 복사 등 배포 경로가 깨졌는지 알 수 있다.
     - name: Publish WPF app (Release, win-x64)

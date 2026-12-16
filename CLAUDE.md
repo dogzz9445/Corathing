@@ -27,11 +27,16 @@ dotnet build src/Widgets/Corathing.Widgets.Basics/Corathing.Widgets.Basics.cspro
 dotnet run --project src/Samples/Corathing.Dashboards.WPF.Sample/Corathing.Dashboards.WPF.Sample.csproj
 ```
 
-테스트 프로젝트는 **현재 존재하지 않습니다**. CI 워크플로우([.github/workflows/ci.yml](.github/workflows/ci.yml)) 는 dotnet restore + build + publish 만 수행하며, 단위 테스트 프로젝트가 추가되면 `dotnet test` 단계를 넣도록 TODO 표기가 되어 있습니다.
+```bash
+# 단위 테스트 (xUnit v3, Microsoft.Testing.Platform — global.json 에서 러너 지정. net10.0 이라 리눅스에서도 실행 가능)
+dotnet test --project tests/Corathing.Contracts.Utils.Tests/Corathing.Contracts.Utils.Tests.csproj
+```
+
+리눅스에서 솔루션 전체를 빌드할 때는 `-p:EnableWindowsTargeting=true` 가 필요합니다. CI([.github/workflows/ci.yml](.github/workflows/ci.yml)) 는 windows-latest 에서 restore → Debug build → test → Release publish → 게시 결과에 위젯 DLL 이 있는지 검사합니다. CD([.github/workflows/cd.yml](.github/workflows/cd.yml)) 는 `v*` 태그 푸시(또는 수동 실행) 시 self-contained zip 을 GitHub Release 로 올립니다.
 
 ## 위젯 DLL 참조 패턴 (주의)
 
-[Corathing.Organizer.WPF.csproj](src/Apps/Corathing.Organizer.WPF/Corathing.Organizer.WPF.csproj) 는 `Corathing.Widgets.Basics` 를 **ProjectReference 가 아닌 DLL `<Reference>`** 로 참조합니다. 의도된 구조입니다 — 위젯은 플러그인이라 `PackageService.LoadDLL("Corathing.Widgets.Basics.dll")` 로 런타임에 리플렉션 로드되고, 컴파일 타임 종속을 만들고 싶지 않기 때문. 빌드 순서는 `BuildDependentProject` 타깃이 Widgets.Basics 를 먼저 빌드해 `bin/$(Configuration)/net10.0-windows10.0.19041.0/` 에 DLL 을 만들고, HintPath 는 `$(Configuration)` MSBuild 변수로 해당 경로를 가리킵니다. 이 관계를 깨지 않도록 주의하세요.
+[Corathing.Organizer.WPF.csproj](src/Apps/Corathing.Organizer.WPF/Corathing.Organizer.WPF.csproj) 는 `Corathing.Widgets.Basics` 를 **ProjectReference 가 아닌 DLL `<Reference>`** 로 참조합니다. 의도된 구조입니다 — 위젯은 플러그인이라 `PackageService.LoadDLL("Corathing.Widgets.Basics.dll")` 로 런타임에 리플렉션 로드되고, 컴파일 타임 종속을 만들고 싶지 않기 때문. 빌드 순서는 `BuildWidgetPackages` 타깃(`BeforeTargets="ResolveAssemblyReferences"`)이 Widgets.Basics 를 먼저 빌드해 `bin/$(Configuration)/net10.0-windows10.0.19041.0/` 에 DLL 을 만들고(단독 publish 를 위해 필요하면 restore 도 수행), HintPath 는 그 경로를 가리킵니다. Reference 는 `Private=false` 라서 자동 복사되지 않으므로 `CopyWidgetPackages`(빌드 후 `$(OutDir)`)와 `PublishWidgetPackages`(게시 후 `$(PublishDir)`)가 위젯 DLL 과 그 의존 파일을 복사합니다 — 이게 없으면 런타임에 `LoadDLL` 이 실패합니다. 이 관계를 깨지 않도록 주의하세요.
 
 ## 상위 아키텍처
 
@@ -111,6 +116,14 @@ Organizer (Package/DataSource 서비스) → Organizer.WPF (DI, 뷰, 뷰모델)
 - 위젯 속성에서 언어별 텍스트는 `[EntryCoraWidgetName(ApplicationLanguage.ko_KR, "열기")]` 형태로 선언.
 - `.resx` 접근자 클래스([BasicWidgetStringResources.cs](src/Widgets/Corathing.Widgets.Basics/Resources/BasicWidgetStringResources.cs), [CorathingOrganizerLocalizationStringResources.cs](src/Apps/Corathing.Organizer.WPF/Resources/CorathingOrganizerLocalizationStringResources.cs)) 는 **수동 작성된 얇은 wrapper** 입니다. 과거에 쓰던 `PublicResXFileCodeGenerator` + `*.Designer.cs` 자동 생성은 사용하지 않습니다. `.resx` 에 키를 추가해도 wrapper 는 바뀌지 않으므로 `git update-index --assume-unchanged` 같은 관습도 필요 없습니다.
 
+### AI/스킬용 레이아웃 매니페스트
+
+대시보드 구성은 내부 JSON 을 직접 고치지 말고 레이아웃 매니페스트(`corathing.layout/v1`, YAML/JSON)로 다룹니다. 설계: [docs/design/ai-layout-manifest.md](docs/design/ai-layout-manifest.md), 스킬: [.claude/skills/corathing-layout/SKILL.md](.claude/skills/corathing-layout/SKILL.md).
+
+- 코드: [src/Shared/Corathing.Contracts.Utils/Manifests/](src/Shared/Corathing.Contracts.Utils/Manifests/) — `LayoutManifestConverter`(매니페스트 ⇄ 상태, 검증·자동 배치·진단), `LayoutManifestSerializer`(YAML/JSON), `WidgetCatalog`(위젯·옵션 JSON Schema), `WidgetTypeRegistry`(짧은 타입 키).
+- 명령줄: `Corathing.Organizer.WPF.exe --export-widget-catalog|--export-layout|--validate-layout|--import-layout <file> [--mode replace|merge]` ([LayoutCommandLine.cs](src/Apps/Corathing.Organizer.WPF/Services/LayoutCommandLine.cs)). 창 없이 실행 후 종료.
+- 위젯 옵션은 public 속성으로 두고, 데이터소스 Guid 옵션에는 `[ReferenceCoraDataSourceProperty]` 를 붙이세요 (카탈로그에 노출됨).
+
 ### 상태 영속화
 
 - 기본 경로: `%APPDATA%\Corathing\AppData\Current\cora-organizer-settings.json` (글로벌) 또는 앱 실행 폴더의 `AppData\Current\` (로컬).
@@ -127,7 +140,7 @@ Organizer (Package/DataSource 서비스) → Organizer.WPF (DI, 뷰, 뷰모델)
 - 대시보드 `TabControl` 의 Add 버튼 재구현.
 - 위젯 크기 프리셋, 배경색 변경, 커스텀 아이콘.
 - 커스텀 설정 파일 로드, 게스트 모드, 자동 패키지 로드.
-- 단위테스트 프로젝트 추가 (`dotnet test` CI 단계).
+- 핵심 서비스 단위 테스트 커버 (테스트 프로젝트와 CI `dotnet test` 단계는 추가됨).
 
 ## 추가 참고
 
