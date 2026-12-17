@@ -10,5 +10,5 @@
 - Localization 클래스(`CorathingOrganizerLocalizationStringResources`, `BasicWidgetStringResources`)는 `ResourceManager` 래퍼만 제공하는 수동 작성 파일이므로 `.resx` 변경과 무관하게 그대로 둡니다.
 
 ## 커밋
-- Nerdbank.GitVersioning 을 사용하므로 fetch-depth 가 얕으면 로컬 버전 계산이 틀어질 수 있습니다. 깊은 clone 을 권장합니다.
+- 버전은 `Directory.Build.props` 의 `VersionPrefix` 입니다. 릴리스 태그(`v0.1.0`)를 붙이면 CD 가 그 번호로 게시합니다. 다음 릴리스를 시작할 때 `VersionPrefix` 를 올립니다.
 - 빌드/CI 는 `dotnet restore`, `dotnet build Corathing.sln`, `dotnet publish src/Apps/Corathing.Organizer.WPF` 경로로 동작합니다.
