@@ -24,6 +24,12 @@ public sealed class LayoutManifest
     public string? ApiVersion { get; set; } = CurrentApiVersion;
 
     /// <summary>
+    /// 템플릿 정보 (갤러리 이름·설명·번역). 이 블록이 있으면 템플릿으로 취급해서, 적용할 때
+    /// 자리표시자(<c>${app:vscode}</c> 등)를 이 PC 값으로 채우고 글자를 번역한다 (<see cref="LayoutTemplateInstantiator"/>).
+    /// </summary>
+    public LayoutTemplateInfo? Template { get; set; }
+
+    /// <summary>
     /// 위젯이 공유하는 데이터소스 선언 (할 일 목록, 웹 세션 등). 데이터소스는 프로젝트와 무관하게 전역이다.
     /// 위젯 옵션 중 카탈로그의 dataSourceReferences 에 나온 속성에 "@key" 를 쓰면 여기 선언한 데이터소스를 가리킨다.
     /// </summary>
@@ -109,6 +115,12 @@ public sealed class WidgetManifest
 
     /// <summary>위젯별 옵션. 형태는 카탈로그의 optionsSchema 를 따른다.</summary>
     public JsonObject? Options { get; set; }
+
+    /// <summary>
+    /// 템플릿 전용: 이 PC 에 있어야 하는 것 (예: "app:vscode", "serial:first"). 하나라도 없으면 템플릿을 적용할 때 이 위젯을 뺀다.
+    /// 템플릿이 아닌 매니페스트에서는 무시된다.
+    /// </summary>
+    public List<string>? Requires { get; set; }
 }
 
 /// <summary>검증/변환 중 발견된 문제. Path 는 매니페스트 안의 위치 (예: projects[0].workflows[1].widgets[2].type).</summary>

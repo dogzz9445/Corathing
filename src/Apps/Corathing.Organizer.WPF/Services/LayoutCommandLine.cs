@@ -18,6 +18,9 @@ namespace Corathing.Organizer.WPF.Services;
 ///   Corathing.Organizer.WPF.exe --validate-layout layout.yaml              (배치 미리보기 출력)
 ///   Corathing.Organizer.WPF.exe --import-layout layout.yaml [--mode replace|merge]
 ///
+/// 템플릿(<c>template:</c> 블록이 있는 매니페스트, 예: 앱 옆 Templates 폴더의 파일)도 그대로 넣을 수 있다.
+/// 자리표시자는 이 PC 값으로, 글자는 앱 언어로 채워진다.
+///
 /// 파일 경로 대신 '-' 를 주면 표준 입력/출력을 쓴다 (출력은 YAML). 임시 파일 없이 파이프로 주고받을 수 있다.
 ///
 /// 종료 코드: 0 성공, 1 매니페스트 오류(진단 출력), 2 사용법 오류, 3 앱이 실행 중이라 import 불가, 4 예기치 못한 오류.
@@ -152,7 +155,9 @@ public sealed class LayoutCommandLine
                         ? await Console.In.ReadToEndAsync()
                         : await File.ReadAllTextAsync(_path!, Encoding.UTF8);
                     var diagnostics = new List<LayoutDiagnostic>();
-                    var manifest = LayoutManifestSerializer.Read(content, LayoutManifestSerializer.DetectFormat(_path, content), diagnostics);
+                    // 템플릿(template: 블록이 있는 매니페스트)이면 이 PC 값과 앱 언어로 채워서 읽는다.
+                    var templateOptions = services.GetRequiredService<LayoutTemplateService>().CreateTemplateOptions();
+                    var manifest = LayoutManifestSerializer.Read(content, LayoutManifestSerializer.DetectFormat(_path, content), diagnostics, templateOptions);
                     if (manifest == null)
                     {
                         Print(diagnostics);
@@ -160,6 +165,7 @@ public sealed class LayoutCommandLine
                     }
 
                     var result = converter.ToState(manifest);
+                    result.Diagnostics.InsertRange(0, diagnostics);
                     Print(result.Diagnostics);
                     if (result.HasErrors)
                         return ExitManifestErrors;

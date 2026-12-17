@@ -17,5 +17,6 @@ public static class AppPreferenceStateFactory
         {
             UseSystemTheme = false,
             Theme = ApplicationTheme.Neon,
+            ShowTemplateGallery = true,
         };
 }

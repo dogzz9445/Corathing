@@ -2,7 +2,8 @@
   "Preferences": {
     "UseSystemTheme": false,
     "Theme": "Neon",
-    "Language": "en_US"
+    "Language": "en_US",
+    "ShowTemplateGallery": true
   },
   "Packages": {},
   "Dashboards": {

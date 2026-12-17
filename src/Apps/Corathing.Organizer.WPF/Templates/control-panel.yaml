@@ -1,0 +1,130 @@
+# Corathing 템플릿. 규칙: src/Shared/Corathing.Contracts.Utils/Manifests/LayoutTemplate.cs
+# 장치 없이 바로 움직이는 제어판. 변수(Variables) 데이터소스 대신 소켓·시리얼 데이터소스의 장치 포인트를
+# 위젯의 dataSourceId/point 에 연결하면 같은 위젯으로 진짜 장치를 다룬다 (백서 4장).
+apiVersion: corathing.layout/v1
+template:
+  id: control-panel
+  order: 40
+  category: Devices
+  name: Control panel
+  description: Switches, sliders and readouts that work right away on stored variables. Point them at a socket or serial device later to control real hardware.
+  translations:
+    ko:
+      name: 제어판
+      category: 장치
+      description: 저장된 변수로 바로 움직이는 스위치, 슬라이더, 값 표시. 나중에 소켓·시리얼 장치로 연결하면 진짜 장비를 다룬다.
+      text:
+        Control: 제어
+        Room: 방
+        Lights: 조명
+        Fan: 환풍기
+        Brightness: 밝기
+        Target temperature: 목표 온도
+        All lights off: 조명 모두 끄기
+dataSources:
+  - key: room
+    type: Variables
+    title: Room
+    options:
+      variables:
+        - id: lights
+          name: Lights
+          kind: Boolean
+          value: true
+        - id: fan
+          name: Fan
+          kind: Boolean
+          value: false
+        - id: brightness
+          name: Brightness
+          kind: Number
+          value: 60
+          unit: "%"
+          minimum: 0
+          maximum: 100
+        - id: temperature
+          name: Target temperature
+          kind: Number
+          value: 22
+          unit: °C
+          minimum: 16
+          maximum: 30
+projects:
+  - name: Control
+    workflows:
+      - name: Room
+        columns: 16
+        rows: 8
+        widgets:
+          - type: Toggle
+            column: 0
+            row: 0
+            width: 3
+            height: 2
+            options:
+              dataSourceId: "@room"
+              point: lights
+              label: Lights
+          - type: Toggle
+            column: 3
+            row: 0
+            width: 3
+            height: 2
+            options:
+              dataSourceId: "@room"
+              point: fan
+              label: Fan
+          - type: Slider
+            column: 0
+            row: 2
+            width: 6
+            height: 1
+            options:
+              dataSourceId: "@room"
+              point: brightness
+              label: Brightness
+              step: 5
+          - type: Slider
+            column: 0
+            row: 3
+            width: 6
+            height: 1
+            options:
+              dataSourceId: "@room"
+              point: temperature
+              label: Target temperature
+              step: 0.5
+          - type: ValueTile
+            title: Brightness
+            column: 6
+            row: 0
+            width: 3
+            height: 2
+            options:
+              dataSourceId: "@room"
+              point: brightness
+              label: Brightness
+              decimals: 0
+          - type: ValueTile
+            title: Target temperature
+            column: 9
+            row: 0
+            width: 3
+            height: 2
+            options:
+              dataSourceId: "@room"
+              point: temperature
+              label: Target temperature
+              decimals: 1
+          - type: ActionButton
+            column: 6
+            row: 2
+            width: 3
+            height: 1
+            options:
+              dataSourceId: "@room"
+              action: set
+              label: All lights off
+              arguments:
+                point: lights
+                value: "false"

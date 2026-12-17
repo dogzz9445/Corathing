@@ -71,3 +71,26 @@ jobs:
         name: Corathing.Organizer.WPF-win-x64
         path: ${{ github.workspace }}\publish
         retention-days: 14
+
+    # 기본 템플릿을 게시본 실행 파일로 검증한다. 단위 테스트는 위젯 DLL 없이 돌아서
+    # 진짜 위젯 타입·옵션과 맞는지는 여기서만 볼 수 있다 (백서 7장 "템플릿과 갤러리").
+    # 업로드 뒤에 돌려서, 실행하며 생길 수 있는 파일이 아티팩트에 섞이지 않게 한다.
+    - name: Validate bundled templates
+      shell: pwsh
+      run: |
+        $publish = '${{ github.workspace }}\publish'
+        $exe = Join-Path $publish 'Corathing.Organizer.WPF.exe'
+        $templates = @(Get-ChildItem (Join-Path $publish 'Templates') -Filter *.yaml)
+        if ($templates.Count -eq 0) { Write-Error "No templates in publish output"; exit 1 }
+        $failed = @()
+        foreach ($template in $templates) {
+          $out = Join-Path $env:RUNNER_TEMP "$($template.BaseName).out.txt"
+          $err = Join-Path $env:RUNNER_TEMP "$($template.BaseName).err.txt"
+          $process = Start-Process -FilePath $exe -ArgumentList @('--validate-layout', "`"$($template.FullName)`"") `
+            -WorkingDirectory $publish -Wait -PassThru -NoNewWindow `
+            -RedirectStandardOutput $out -RedirectStandardError $err
+          Write-Host "== $($template.Name): exit $($process.ExitCode)"
+          Get-Content $out, $err | ForEach-Object { Write-Host $_ }
+          if ($process.ExitCode -ne 0) { $failed += $template.Name }
+        }
+        if ($failed.Count -gt 0) { Write-Error "Template validation failed: $($failed -join ', ')"; exit 1 }

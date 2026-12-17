@@ -144,13 +144,15 @@ Organizer (Package/DataSource 서비스) → Organizer.WPF (DI, 뷰, 뷰모델)
 - 코드: [src/Shared/Corathing.Contracts.Utils/Manifests/](src/Shared/Corathing.Contracts.Utils/Manifests/) — `LayoutManifestConverter`(매니페스트 ⇄ 상태, 검증·자동 배치·데이터소스 `@key`·진단), `LayoutManifestSerializer`(YAML/JSON), `WidgetCatalog`(위젯·데이터소스·옵션 JSON Schema), `LayoutSchema`(매니페스트 전체 JSON Schema), `LayoutPreview`(배치 글자 격자), `WidgetTypeRegistry`/`DataSourceTypeRegistry`(짧은 타입 키).
 - 명령줄: `Corathing.Organizer.WPF.exe --export-widget-catalog|--export-layout-schema|--export-layout|--validate-layout|--import-layout <file|-> [--mode replace|merge]` ([LayoutCommandLine.cs](src/Apps/Corathing.Organizer.WPF/Services/LayoutCommandLine.cs)). 창 없이 실행 후 종료. `-` 는 표준 입출력.
 - 위젯 옵션은 public 속성으로 두고, 데이터소스 Guid 옵션에는 `[ReferenceCoraDataSourceProperty]` 를 붙이세요 (카탈로그에 노출되고 `@key` 참조·타입 검사가 됨).
+- 템플릿 = 매니페스트 + `template:` 블록 ([LayoutTemplate.cs](src/Shared/Corathing.Contracts.Utils/Manifests/LayoutTemplate.cs), 배경: 백서 7장·D-27). 기본 템플릿은 [src/Apps/Corathing.Organizer.WPF/Templates/](src/Apps/Corathing.Organizer.WPF/Templates/) — 파일 이름 = `template.id`, 한국어 번역(`translations.ko`) 필수. 이 PC 에 따라 달라지는 값은 `${folder:…}`/`${app:…}`/`${serial:first}` 로 쓰고, 없으면 쓸모없는 위젯에는 `requires` 를 단다. 새 앱 자리표시자는 `KnownApps` 에 추가. 테스트(`BundledTemplateTests`)가 형식을, CI 가 게시본 `--validate-layout` 으로 진짜 타입을 검사한다.
+- 위젯 옵션 이름이나 타입 키를 바꾸면 기본 템플릿도 같이 고친다 (CI 템플릿 검증이 깨진다).
 
 ### 상태 영속화
 
 - 파일: `AppData\Current\cora-organizer-settings.json`. 폴더는 `appsettings.json` 의 `Corathing:Organizer` 가 정함 — 기본은 실행 폴더(`UseAppPathConfiguration: true`), `UseGlobalConfiguration` 이면 `%APPDATA%\Corathing\`. 기준: `StorageService.GetAppDataPath`.
 - JSON 스키마: `{ Preferences, Packages, Dashboards: { Projects, Workflows, Widgets, DataSources } }`.
 - `AppStateService` 가 메모리 캐시를 유지하고 변경 즉시 저장한다. 저장 중 들어온 변경은 끝난 뒤 한 번 더 저장(`PendingWriteAppState`). `FlushAsync` 로 저장 완료를 기다릴 수 있다.
-- 최초 실행 템플릿은 [AppData/Current/cora-organizer-settings.json](src/Apps/Corathing.Organizer.WPF/AppData/Current/cora-organizer-settings.json) 에 포함되어 출력 폴더에 복사됨.
+- 최초 실행 상태 파일은 [AppData/Current/cora-organizer-settings.json](src/Apps/Corathing.Organizer.WPF/AppData/Current/cora-organizer-settings.json) 에 포함되어 출력 폴더에 복사됨. 여기의 `Preferences.ShowTemplateGallery: true` 때문에 첫 실행에 템플릿 갤러리가 뜬다 (열면 false 로 저장).
 
 ## 로드맵 / 미완성 항목
 

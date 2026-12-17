@@ -18,4 +18,10 @@ public class AppPreferenceState
 
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public ApplicationLanguage? Language { get; set; } = ApplicationLanguage.en_US;
+
+    /// <summary>
+    /// 다음 실행 때 템플릿 갤러리를 먼저 띄울지. 처음 실행(기본 상태 파일·새로 만든 상태)에만 true 이고, 갤러리를 한 번 열면 false 가 된다.
+    /// 예전 상태 파일에는 없으므로(null) 기존 사용자에게는 뜨지 않는다.
+    /// </summary>
+    public bool? ShowTemplateGallery { get; set; }
 }

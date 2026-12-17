@@ -85,7 +85,27 @@ Piping through `Out-String` makes PowerShell wait for the GUI-subsystem exe and 
    If the import exits with code 3, ask the user to close Corathing and retry. The app writes a `.bak` copy of the
    state file before importing; tell the user its path from the output.
 
+## Templates (gallery entries)
+
+A template is a layout manifest with a top-level `template:` block. The app's template gallery lists them, fills them
+in for the user's PC and applies them while the app runs. Rules and code: `src/Shared/Corathing.Contracts.Utils/Manifests/LayoutTemplate.cs`;
+bundled examples: `src/Apps/Corathing.Organizer.WPF/Templates/*.yaml` (read one before writing a template).
+
+- Start from a template when the user wants a common board ("a developer dashboard", "a control panel"): copy the
+  closest bundled template, change it, validate it. A template file also works directly with `--validate-layout` / `--import-layout`.
+- To make a board reusable, or when the user asks for a template, save it as a template in the user's template folder
+  (the gallery's "Open my template folder" button shows it; it is `Templates` next to the state file). The gallery shows it after "Reload".
+  A user template with the same `template.id` as a bundled one replaces it.
+- `template:` holds `id` (lowercase, digits, `-`), `name`, `description`, `category`, `order`, and `translations`
+  (`ko: { name, description, category, text: { "Original": "번역" } }`). `text` replaces names, titles and option texts
+  that equal the original exactly; ids, point/action names and `@key` references are never translated.
+- PC-dependent values are placeholders inside strings: `${folder:documents|downloads|desktop|pictures|music|videos|home|repos}`,
+  `${app:<id>}` (ids are in `KnownApps` in LayoutTemplate.cs), `${serial:first}`, `${machine:name}`. A string whose
+  placeholder is not found on this PC is left out (a list item or the option). Add `requires: [app:vscode]` to a widget
+  that is useless without it, so it is left out instead. `$${` writes a literal `${`. Placeholders work only in templates.
+- `--validate-layout` on a template prints what was left out on this PC as warnings.
+
 ## Not supported yet
 
-- Applying a layout while the app is running.
+- Applying a layout from the command line while the app is running (the in-app template gallery can).
 - Data sources that belong to a single widget (`IsDependentOnWidget`); manifest data sources are always shared.

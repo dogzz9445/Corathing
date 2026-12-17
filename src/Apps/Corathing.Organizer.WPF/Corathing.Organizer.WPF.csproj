@@ -127,6 +127,10 @@
     <None Update="appsettings.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+    <!-- 템플릿 갤러리의 기본 템플릿 (레이아웃 매니페스트 + template 블록). 백서 7장 -->
+    <None Update="Templates\*.yaml">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
 </Project>

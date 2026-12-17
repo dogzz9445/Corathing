@@ -1,0 +1,135 @@
+# Corathing 템플릿. 규칙: src/Shared/Corathing.Contracts.Utils/Manifests/LayoutTemplate.cs
+apiVersion: corathing.layout/v1
+template:
+  id: developer
+  order: 20
+  category: Work
+  name: Developer
+  description: Tasks, GitHub notifications, PC load, a focus timer and one-click launchers for the dev tools found on this PC.
+  translations:
+    ko:
+      name: 개발자
+      category: 업무
+      description: 할 일, GitHub 알림, PC 부하, 집중 타이머, 이 PC 에서 찾은 개발 도구 바로가기.
+      text:
+        Development: 개발
+        Daily: 데일리
+        Notes: 메모
+        Work: 업무
+        This PC: 이 PC
+        Focus: 집중
+        Repositories: 저장소
+        Scratchpad: 연습장
+dataSources:
+  - key: work
+    type: ToDo
+    title: Work
+  - key: pc
+    type: SystemMetrics
+    title: This PC
+projects:
+  - name: Development
+    workflows:
+      - name: Daily
+        columns: 16
+        rows: 8
+        widgets:
+          - type: ToDoList
+            title: Work
+            column: 0
+            row: 0
+            width: 4
+            height: 8
+            options:
+              isShowDone: false
+              toDoDataSourceId: "@work"
+          - type: WebPage
+            title: GitHub
+            column: 4
+            row: 0
+            width: 8
+            height: 6
+            options:
+              url: https://github.com/notifications
+              autoReloadInterval: 300
+          - type: SystemMonitor
+            title: This PC
+            column: 12
+            row: 0
+            width: 4
+            height: 3
+            options:
+              systemMetricsDataSourceId: "@pc"
+          - type: Timer
+            title: Focus
+            column: 12
+            row: 3
+            width: 4
+            height: 3
+          # 바로가기: 이 PC 에 없는 도구는 빠진다 (requires)
+          - type: Opener
+            title: VS Code
+            column: 4
+            row: 6
+            width: 2
+            height: 2
+            requires: [app:vscode]
+            options:
+              openerType: Files
+              files: ["${app:vscode}"]
+          - type: Opener
+            title: Visual Studio
+            column: 6
+            row: 6
+            width: 2
+            height: 2
+            requires: [app:visualstudio]
+            options:
+              openerType: Files
+              files: ["${app:visualstudio}"]
+          - type: Opener
+            title: Terminal
+            column: 8
+            row: 6
+            width: 2
+            height: 2
+            requires: [app:terminal]
+            options:
+              openerType: Files
+              files: ["${app:terminal}"]
+          - type: Opener
+            title: Git Bash
+            column: 10
+            row: 6
+            width: 2
+            height: 2
+            requires: [app:gitbash]
+            options:
+              openerType: Files
+              files: ["${app:gitbash}"]
+          - type: Opener
+            title: Repositories
+            column: 12
+            row: 6
+            width: 2
+            height: 2
+            requires: [folder:repos]
+            options:
+              openerType: Folders
+              folders: ["${folder:repos}"]
+          - type: Opener
+            title: Task Manager
+            column: 14
+            row: 6
+            width: 2
+            height: 2
+            requires: [app:taskmanager]
+            options:
+              openerType: Files
+              files: ["${app:taskmanager}"]
+      - name: Notes
+        widgets:
+          - type: Note
+            title: Scratchpad
+            width: 8
+            height: 6

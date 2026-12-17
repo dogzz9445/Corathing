@@ -32,8 +32,14 @@ public static class LayoutManifestSerializer
 
     /// <summary>
     /// 문자열을 매니페스트로 읽는다. 문법/구조 오류는 예외 대신 diagnostics 로 돌려준다 (실패 시 null).
+    /// <paramref name="template"/> 을 주면, <c>template:</c> 블록이 있는 매니페스트(템플릿)의 자리표시자를 채우고 번역한다.
+    /// 주지 않으면 템플릿도 글자 그대로 읽는다.
     /// </summary>
-    public static LayoutManifest? Read(string content, LayoutManifestFormat format, List<LayoutDiagnostic> diagnostics)
+    public static LayoutManifest? Read(
+        string content,
+        LayoutManifestFormat format,
+        List<LayoutDiagnostic> diagnostics,
+        LayoutTemplateOptions? template = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(diagnostics);
@@ -59,6 +65,9 @@ public static class LayoutManifestSerializer
             diagnostics.Add(new(LayoutDiagnosticSeverity.Error, "$", "manifest root must be an object with 'apiVersion' and 'projects'."));
             return null;
         }
+
+        if (template != null)
+            LayoutTemplateInstantiator.Instantiate((JsonObject)node, template, diagnostics);
 
         try
         {

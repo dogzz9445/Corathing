@@ -31,6 +31,7 @@ public static class LayoutSchema
             ["properties"] = new JsonObject
             {
                 ["apiVersion"] = new JsonObject { ["const"] = LayoutManifest.CurrentApiVersion },
+                ["template"] = Ref("template"),
                 ["dataSources"] = Array(Ref("dataSource"), "Shared data sources (to-do lists, web sessions, ...). Widgets refer to them with \"@key\"."),
                 ["projects"] = Array(Ref("project"), "Projects shown as top-level tabs."),
             },
@@ -59,6 +60,19 @@ public static class LayoutSchema
                 }, "name"),
                 ["widget"] = Widget(widgets),
                 ["dataSource"] = DataSource(dataSources),
+                ["template"] = Template(),
+                ["translation"] = Object(new JsonObject
+                {
+                    ["name"] = Text(null),
+                    ["description"] = Text(null),
+                    ["category"] = Text(null),
+                    ["text"] = new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["additionalProperties"] = new JsonObject { ["type"] = "string" },
+                        ["description"] = "Original text -> translated text. Only names, titles and option texts that equal the original exactly change.",
+                    },
+                }),
             },
         };
     }
@@ -86,11 +100,28 @@ public static class LayoutSchema
             },
             ["tags"] = Text(null),
             ["options"] = new JsonObject { ["type"] = "object", ["description"] = "Widget options; shape depends on type (see the catalog)." },
+            ["requires"] = Array(Text(null), "Templates only: things this PC must have, e.g. \"app:vscode\", \"serial:first\". If one is missing the widget is left out."),
         }, "type");
 
         schema["allOf"] = TypedOptions(registry.All.Select(i => (Keys: TypeKeys(registry.GetPreferredKey(i), i.WidgetContextType), i.WidgetCustomSettingsType)));
         return schema;
     }
+
+    private static JsonObject Template()
+        => Object(new JsonObject
+        {
+            ["id"] = new JsonObject { ["type"] = "string", ["pattern"] = "^[a-z0-9][a-z0-9-]*$", ["description"] = "Template id. A user template with the same id replaces the bundled one." },
+            ["name"] = Text("Name shown in the gallery (English)."),
+            ["description"] = Text("One or two sentences shown in the gallery."),
+            ["category"] = Text("Gallery group, e.g. Everyday, Work, Devices."),
+            ["order"] = new JsonObject { ["type"] = "integer", ["description"] = "Gallery order (smaller first)." },
+            ["translations"] = new JsonObject
+            {
+                ["type"] = "object",
+                ["additionalProperties"] = Ref("translation"),
+                ["description"] = "Per language (\"ko\" or \"ko-KR\"): name, description and a text table.",
+            },
+        });
 
     private static JsonObject DataSource(DataSourceTypeRegistry registry)
     {

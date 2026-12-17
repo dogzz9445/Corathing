@@ -14,10 +14,12 @@ using System.Windows.Media.Effects;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 
 using Corathing.Contracts.Bases;
 using Corathing.Contracts.Entries;
 using Corathing.Contracts.Services;
+using Corathing.Contracts.Utils.Manifests;
 using Corathing.Dashboards.WPF.Controls;
 using Corathing.Organizer.WPF.Controls;
 using Corathing.Organizer.WPF.Extensions;
@@ -44,7 +46,7 @@ namespace Corathing.Organizer.WPF.ViewModels;
 /// </summary>
 /// <seealso cref="Infrastructure.ViewModelBase" />
 /// <seealso cref="WpfDashboardControl.Dashboards.IDashboardConfigurationHandler" />
-public partial class DashboardViewModel : ObservableObject
+public partial class DashboardViewModel : ObservableObject, IRecipient<ApplyLayoutMessage>
 {
     #region Private Fields
     private IServiceProvider _services;
@@ -136,6 +138,13 @@ public partial class DashboardViewModel : ObservableObject
     }
 
     [RelayCommand]
+    public async Task OpenTemplateGallery()
+    {
+        var navigationService = _services.GetRequiredService<INavigationDialogService>();
+        await navigationService.Navigate<TemplateGalleryView>();
+    }
+
+    [RelayCommand]
     public async Task OpenProjectSettings()
     {
         var navigationService = _services.GetRequiredService<INavigationDialogService>();
@@ -209,7 +218,77 @@ public partial class DashboardViewModel : ObservableObject
         UpdateAvailableWidgets();
         UpdateDashboard();
 
+        // Loaded 가 다시 올 수 있으므로 (창 재배치 등) 한 번만 등록한다.
+        if (!WeakReferenceMessenger.Default.IsRegistered<ApplyLayoutMessage>(this))
+            WeakReferenceMessenger.Default.Register<ApplyLayoutMessage>(this);
+        ShowTemplateGalleryOnFirstRun();
+
         return Task.CompletedTask;
+    }
+
+    /// <summary>처음 실행이면 템플릿 갤러리를 띄운다 (한 번만).</summary>
+    private async void ShowTemplateGalleryOnFirstRun()
+    {
+        var appStateService = _services.GetRequiredService<IAppStateService>();
+        var preferences = appStateService.GetAppPreferenceState();
+        if (preferences.ShowTemplateGallery != true)
+            return;
+
+        preferences.ShowTemplateGallery = false;
+        appStateService.Flush();
+
+        var navigationService = _services.GetRequiredService<INavigationDialogService>();
+        await navigationService.Navigate<TemplateGalleryView>(true);
+    }
+
+    /// <summary>템플릿 갤러리(또는 다른 곳)가 보낸 레이아웃을 지금 화면과 상태에 적용한다.</summary>
+    public void Receive(ApplyLayoutMessage message)
+        => message.Reply(ApplyLayoutAsync(message.Result, message.Mode));
+
+    /// <summary>
+    /// 레이아웃 변환 결과를 적용한다.
+    /// Replace: 지금 프로젝트 컨텍스트를 먼저 정리한다 (Destroy 가 상태에서도 지우므로, 상태에 새 것을 넣기 전에 해야 한다).
+    /// Merge: 기존 프로젝트는 그대로 두고 새 프로젝트만 만든다.
+    /// </summary>
+    public async Task<bool> ApplyLayoutAsync(LayoutImportResult result, LayoutImportMode mode)
+    {
+        if (_services == null || result.HasErrors)
+            return false;
+
+        var appStateService = _services.GetRequiredService<IAppStateService>();
+        if (mode == LayoutImportMode.Replace)
+        {
+            foreach (var projectContext in Projects)
+                projectContext.Destroy();
+            Projects.Clear();
+        }
+
+        result.ApplyTo(appStateService.GetAppDashboardState(), mode);
+        await appStateService.FlushAsync();
+
+        ProjectContext? first = null;
+        foreach (var projectState in result.Projects)
+        {
+            var projectContext = CreateProjectContext(projectState);
+            Projects.Add(projectContext);
+            first ??= projectContext;
+        }
+        if (first != null)
+            SelectedProject = first;
+        return true;
+    }
+
+    private ProjectContext CreateProjectContext(ProjectState projectState)
+    {
+        var projectContext = _services.GetRequiredService<ProjectContext>();
+        projectContext.Name = projectState.CoreSettings.Name;
+        projectContext.EditMode = EditMode;
+        projectContext.UpdateProject(projectState);
+        if (projectState.SelectedWorkflowId != null)
+        {
+            projectContext.SelectedWorkflow = projectContext.Workflows.FirstOrDefault(context => context.WorkflowId == projectState.SelectedWorkflowId);
+        }
+        return projectContext;
     }
 
     private void UpdateDashboard()
@@ -226,12 +305,7 @@ public partial class DashboardViewModel : ObservableObject
 
         foreach (var projectState in dashboardState.Projects)
         {
-            var projectContext = _services.GetService<ProjectContext>();
-            projectContext.Name = projectState.CoreSettings.Name;
-            projectContext.EditMode = EditMode;
-            projectContext.UpdateProject(projectState);
-
-            Projects.Add(projectContext);
+            Projects.Add(CreateProjectContext(projectState));
         }
         if (dashboardState.SelectedProjectId != null)
         {

@@ -1,0 +1,112 @@
+# Corathing 템플릿. 규칙: src/Shared/Corathing.Contracts.Utils/Manifests/LayoutTemplate.cs
+apiVersion: corathing.layout/v1
+template:
+  id: pc-monitor
+  order: 30
+  category: Monitoring
+  name: PC monitor
+  description: CPU, memory and disk of this PC as large tiles with warning colors, plus Task Manager and Device Manager.
+  translations:
+    ko:
+      name: PC 모니터
+      category: 모니터링
+      description: 이 PC 의 CPU, 메모리, 디스크를 경고 색이 있는 큰 타일로. 작업 관리자와 장치 관리자 바로가기 포함.
+      text:
+        Monitor: 모니터
+        Overview: 개요
+        This PC: 이 PC
+        Memory: 메모리
+        Disk C: 디스크 C
+        Measure now: 지금 재기
+        Task Manager: 작업 관리자
+        Device Manager: 장치 관리자
+dataSources:
+  - key: pc
+    type: SystemMetrics
+    title: This PC
+    options:
+      sampleIntervalMs: 1000
+      historyLength: 120
+projects:
+  - name: Monitor
+    workflows:
+      - name: Overview
+        columns: 16
+        rows: 8
+        widgets:
+          - type: SystemMonitor
+            title: This PC
+            column: 0
+            row: 0
+            width: 6
+            height: 5
+            options:
+              systemMetricsDataSourceId: "@pc"
+          - type: ValueTile
+            title: CPU
+            column: 6
+            row: 0
+            width: 3
+            height: 3
+            options:
+              dataSourceId: "@pc"
+              point: cpu
+              label: CPU
+              decimals: 0
+              warningAt: 70
+              criticalAt: 90
+          - type: ValueTile
+            title: Memory
+            column: 9
+            row: 0
+            width: 3
+            height: 3
+            options:
+              dataSourceId: "@pc"
+              point: memory
+              label: Memory
+              decimals: 0
+              warningAt: 75
+              criticalAt: 90
+          - type: ValueTile
+            title: Disk C
+            column: 12
+            row: 0
+            width: 4
+            height: 3
+            options:
+              dataSourceId: "@pc"
+              point: disk.C
+              label: Disk C
+              decimals: 0
+              warningAt: 80
+              criticalAt: 95
+          - type: ActionButton
+            column: 6
+            row: 3
+            width: 3
+            height: 1
+            options:
+              dataSourceId: "@pc"
+              action: refresh
+              label: Measure now
+          - type: Opener
+            title: Task Manager
+            column: 12
+            row: 3
+            width: 2
+            height: 2
+            requires: [app:taskmanager]
+            options:
+              openerType: Files
+              files: ["${app:taskmanager}"]
+          - type: Opener
+            title: Device Manager
+            column: 14
+            row: 3
+            width: 2
+            height: 2
+            requires: [app:devicemanager]
+            options:
+              openerType: Files
+              files: ["${app:devicemanager}"]

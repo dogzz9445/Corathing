@@ -224,6 +224,7 @@ public partial class App : Application
         serviceCollection.AddSingleton<ISecretService, ModelVersionSecretService>();
         serviceCollection.AddSingleton<IStorageService, StorageService>();
         serviceCollection.AddSingleton<IThemeService, ThemeService>();
+        serviceCollection.AddSingleton<LayoutTemplateService>();
 
         // --------------------------------------------------------------------------
         // Navigation Service
@@ -238,6 +239,7 @@ public partial class App : Application
         // --------------------------------------------------------------------------
         serviceCollection.AddScoped<PackageManagementViewModel>();
         serviceCollection.AddScoped<OrganizerSettingsViewModel>();
+        serviceCollection.AddTransient<TemplateGalleryViewModel>();
         serviceCollection.AddScoped<ProjectSettingsViewModel>();
         serviceCollection.AddScoped<WorkflowSettingsViewModel>();
         serviceCollection.AddScoped<WidgetManagementView>();
