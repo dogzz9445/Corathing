@@ -45,7 +45,7 @@ Piping through `Out-String` makes PowerShell wait for the GUI-subsystem exe and 
      (for example `toDoDataSourceId: "@work"`). Two widgets that should show the same list point to the same key;
      separate lists need separate keys. Omit the option to let the widget use the first data source of that type.
    - Quote strings that look like numbers, booleans, colors or references: `name: "2026"`, `background: "#112233"`, `"@work"`.
-   - **Live data sources** (types whose class extends `LiveDataSourceContext`, e.g. `SystemMetrics`, `Metric`, `Variables`, `Socket`, `SerialPort`) expose
+   - **Live data sources** (types whose class extends `LiveDataSourceContext`, e.g. `SystemMetrics`, `Metric`, `Variables`, `Socket`, `SerialPort`, `HttpDevice`, `Obs`) expose
      named *points* (values) and *actions* (things to do). Generic widgets such as `ValueTile`, `ActionButton`, `Toggle`, `Slider` and `TextInput`
      accept any of them (the catalog lists every allowed type) and name the point or action by id
      (`point: cpu`, `action: refresh`). The catalog does not list point/action ids yet: read them from the data source
@@ -68,6 +68,18 @@ Piping through `Out-String` makes PowerShell wait for the GUI-subsystem exe and 
      `query` (text that asks for the value), `read` (regex finding the value in a reply: group `value` or the first group).
      Then point `Toggle`/`Slider`/`ValueTile` at them like any other point. Take the commands from the device's manual;
      do not guess them. Example: `{ id: power, kind: Boolean, set: "PWR {value}", query: "PWR?", read: "^PWR=(\\d)$" }`.
+   - An `HttpDevice` data source (`baseUrl`, `headers`, `points`, `pollSeconds`, `timeoutSeconds`) controls devices over HTTP
+     (Shelly, Tasmota, Home Assistant REST). Its device points use the same fields, but `set`/`query` are request lines
+     `[METHOD] path-or-URL [body]` (GET if no method; no spaces in the path, use `%20`) and `read` is a regex over the
+     response body. `{value}` is URL-encoded in the path and JSON-escaped in a JSON body. Points: `online`, `status`,
+     `response` + device points; actions: `send` (a request line), `set`, `toggle`, `refresh`.
+     Example: `{ id: power, kind: Boolean, set: "/cm?cmnd=Power%20{value}", query: "/cm?cmnd=State", read: '"POWER\d?":"(ON|OFF)"', onText: "ON", offText: "OFF" }`.
+     Put tokens in `headers` only when the user gives one (they are stored as plain text).
+   - An `Obs` data source (`host`, `port` 4455, `password`, `audioInputs: [{ id: mic, input: "Mic/Aux" }]`) controls OBS Studio
+     through obs-websocket 5. Writable points: `scene` (scene name), `streaming`, `recording`, `connected` and each audio
+     input id (true = muted); read-only: `scenes`, `streamTime`, `recordTime`, `status`. Switch scenes with an
+     `ActionButton` (`action: set`, `arguments: { point: scene, value: "<exact OBS scene name>" }`); other requests with
+     `action: request`, `arguments: { value: SaveReplayBuffer, data: '{"…":…}' }`.
    - A `Metric` data source with `kind: Command` runs a program on the user's PC every interval. Only write one when
      the user asked for that command, and show the command in your summary before importing.
 4. **Validate until clean, then check the preview.** Run `--validate-layout`. Each problem is one line:
@@ -98,7 +110,8 @@ bundled examples: `src/Apps/Corathing.Organizer.WPF/Templates/*.yaml` (read one 
   A user template with the same `template.id` as a bundled one replaces it.
 - `template:` holds `id` (lowercase, digits, `-`), `name`, `description`, `category`, `order`, and `translations`
   (`ko: { name, description, category, text: { "Original": "번역" } }`). `text` replaces names, titles and option texts
-  that equal the original exactly; ids, point/action names and `@key` references are never translated.
+  that equal the original exactly; ids, point/action names and `@key` references are never translated, nor anything under
+  `arguments`, `set`, `query`, `read` or `input` (values that go to a device or program, such as an OBS scene name).
 - PC-dependent values are placeholders inside strings: `${folder:documents|downloads|desktop|pictures|music|videos|home|repos}`,
   `${app:<id>}` (ids are in `KnownApps` in LayoutTemplate.cs), `${serial:first}`, `${machine:name}`. A string whose
   placeholder is not found on this PC is left out (a list item or the option). Add `requires: [app:vscode]` to a widget

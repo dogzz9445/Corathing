@@ -2,6 +2,10 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 using Corathing.Contracts.Utils.Manifests;
+using Corathing.Widgets.Basics.DataSources.HttpDevices;
+using Corathing.Widgets.Basics.DataSources.Links;
+using Corathing.Widgets.Basics.DataSources.Obs;
+using Corathing.Widgets.Basics.DataSources.Sockets;
 
 namespace Corathing.Contracts.Utils.Tests;
 
@@ -61,6 +65,14 @@ public class LayoutTemplateTests
                       dataSourceId: "@room"
                       point: lights
                       label: Lights
+                  - type: ActionButton
+                    options:
+                      dataSourceId: "@room"
+                      action: set
+                      label: Lights
+                      arguments:
+                        point: lights
+                        value: Lights
                   - type: Note
                     title: "costs $${price} on ${machine:name}"
         """;
@@ -80,11 +92,11 @@ public class LayoutTemplateTests
 
         var widgets = manifest.Projects[0].Workflows[0].Widgets;
         // requires 가 없는 VS Code 위젯은 빠진다
-        Assert.Equal(new[] { "Opener", "Toggle", "Note" }, widgets.Select(w => w.Type));
+        Assert.Equal(new[] { "Opener", "Toggle", "ActionButton", "Note" }, widgets.Select(w => w.Type));
         var folders = widgets[0].Options!["folders"]!.AsArray().Select(n => n!.GetValue<string>());
         Assert.Equal(new[] { @"C:\Users\me\Documents", @"C:\fixed" }, folders);
         Assert.False(widgets[0].Options!.ContainsKey("files"));
-        Assert.Equal("costs ${price} on PC1", widgets[2].Title);
+        Assert.Equal("costs ${price} on PC1", widgets[3].Title);
 
         Assert.All(diagnostics, d => Assert.Equal(LayoutDiagnosticSeverity.Warning, d.Severity));
         Assert.Contains(diagnostics, d => d.Path == "projects[0].workflows[0].widgets[1]" && d.Message.Contains("app:vscode"));
@@ -124,6 +136,11 @@ public class LayoutTemplateTests
         Assert.Equal("조명", toggle.Options!["label"]!.GetValue<string>());
         Assert.Equal("@room", toggle.Options!["dataSourceId"]!.GetValue<string>());
         Assert.Equal("Toggle", toggle.Type);
+
+        // 액션 인자는 장치·프로그램에 그대로 가는 값이라 번역하지 않는다 (예: OBS 장면 이름).
+        var button = project.Workflows[0].Widgets.Single(w => w.Type == "ActionButton");
+        Assert.Equal("조명", button.Options!["label"]!.GetValue<string>());
+        Assert.Equal("Lights", button.Options!["arguments"]!["value"]!.GetValue<string>());
     }
 
     [Fact]
@@ -153,7 +170,7 @@ public class LayoutTemplateTests
 
         Assert.Empty(diagnostics);
         Assert.Equal("sample", manifest!.Template!.Id);
-        Assert.Equal(4, manifest.Projects[0].Workflows[0].Widgets.Count);
+        Assert.Equal(5, manifest.Projects[0].Workflows[0].Widgets.Count);
         Assert.Equal(new[] { "app:vscode" }, manifest.Projects[0].Workflows[0].Widgets[1].Requires);
     }
 
@@ -289,14 +306,59 @@ public class BundledTemplateTests
     }
 
     [Fact]
-    public void There_are_templates_for_everyday_work_and_devices()
+    public void There_are_templates_for_everyday_work_devices_broadcast_and_home()
     {
         var entries = LayoutTemplateLibrary.Load([TemplateFolder()]);
         var categories = entries.Select(e => e.Info.Category).ToHashSet();
         Assert.Contains("Everyday", categories);
         Assert.Contains("Work", categories);
         Assert.Contains("Devices", categories);
+        Assert.Contains("Broadcast", categories);
+        Assert.Contains("Home", categories);
         Assert.Equal("everyday", entries[0].Id); // 갤러리 첫 번째 = 처음 실행에 고르기 쉬운 것
+    }
+
+    /// <summary>
+    /// 장치 데이터소스 옵션을 진짜 옵션 클래스로 읽어 본다 (철자가 틀린 옵션, 잘못된 장치 포인트·요청 줄).
+    /// 나머지 타입의 옵션은 CI 가 게시본 --validate-layout 으로 검사한다.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(TemplateFiles))]
+    public void Bundled_device_data_sources_have_valid_options(string fileName)
+    {
+        var diagnostics = new List<LayoutDiagnostic>();
+        var manifest = LayoutManifestSerializer.Read(File.ReadAllText(Path.Combine(TemplateFolder(), fileName)),
+            LayoutManifestFormat.Yaml, diagnostics, new LayoutTemplateOptions(new FakeEnvironment(("serial:first", "COM3")), "en-US"));
+        Assert.NotNull(manifest);
+
+        foreach (var dataSource in manifest!.DataSources ?? [])
+        {
+            var json = dataSource.Options?.ToJsonString() ?? "{}";
+            T Read<T>() => System.Text.Json.JsonSerializer.Deserialize<T>(json, LayoutManifestConverter.JsonOptions)!;
+            var problems = new List<string>();
+            switch (dataSource.Type)
+            {
+                case "Socket":
+                    problems.AddRange(new DevicePointMap(Read<SocketDataSourceOption>().Points, LinkPoints.Reserved).Problems);
+                    break;
+                case "HttpDevice":
+                    var http = Read<HttpDeviceDataSourceOption>();
+                    var map = new DevicePointMap(http.Points, HttpDevicePoints.Reserved);
+                    problems.AddRange(map.Problems);
+                    foreach (var request in map.Definitions.SelectMany(d => new[] { d.Set, d.Query }).OfType<string>())
+                    {
+                        if (!HttpDeviceRequest.TryParse(request, out var parsed, out var error))
+                            problems.Add(error!);
+                        else if (!parsed.TryResolve(http.BaseUrl, out _, out error))
+                            problems.Add(error!);
+                    }
+                    break;
+                case "Obs":
+                    ObsDataSourceContext.ValidInputs(Read<ObsDataSourceOption>().AudioInputs, problems);
+                    break;
+            }
+            Assert.True(problems.Count == 0, $"{fileName} @{dataSource.Key}: {string.Join("; ", problems)}");
+        }
     }
 
     [Theory]

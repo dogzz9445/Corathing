@@ -1,0 +1,52 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:Corathing.Widgets.Basics.DataSources.Obs"
+                    xmlns:settings="clr-namespace:Corathing.UI.WPF.Controls;assembly=Corathing.UI.WPF">
+
+    <!-- 데이터소스 관리 화면: 컨텍스트 자체 -->
+    <DataTemplate DataType="{x:Type local:ObsDataSourceContext}">
+        <StackPanel />
+    </DataTemplate>
+
+    <!-- 데이터소스 설정 -->
+    <DataTemplate DataType="{x:Type local:ObsDataSourceOptionContext}">
+        <StackPanel>
+            <settings:SettingsBlock CategoryText="OBS:"
+                                    Header="Host and port"
+                                    Description="In OBS: Tools > WebSocket Server Settings. Same PC: 127.0.0.1, port 4455.">
+                <StackPanel Orientation="Horizontal">
+                    <TextBox Width="200" Text="{Binding Host, UpdateSourceTrigger=LostFocus}" />
+                    <TextBlock Margin="8 0" VerticalAlignment="Center" Text=":" />
+                    <TextBox Width="80" Text="{Binding Port, UpdateSourceTrigger=LostFocus}" />
+                </StackPanel>
+            </settings:SettingsBlock>
+            <settings:SettingsBlock CategoryText="OBS:"
+                                    Header="Password"
+                                    Description="The server password from the same OBS window. Empty if authentication is off. Stored as plain text in the settings file.">
+                <TextBox Text="{Binding Password, UpdateSourceTrigger=LostFocus}" />
+            </settings:SettingsBlock>
+            <settings:SettingsBlock CategoryText="OBS:"
+                                    Header="Reconnect after (s)"
+                                    Description="0: do not reconnect.">
+                <TextBox Text="{Binding ReconnectSeconds, UpdateSourceTrigger=LostFocus}" />
+            </settings:SettingsBlock>
+            <settings:SettingsBlock CategoryText="OBS:"
+                                    Header="Update stream and record time every (s)"
+                                    Description="0: do not ask (start/stop still arrives as events).">
+                <TextBox Text="{Binding PollSeconds, UpdateSourceTrigger=LostFocus}" />
+            </settings:SettingsBlock>
+            <settings:SettingsBlock CategoryText="OBS:"
+                                    Header="Audio inputs"
+                                    Description="One 'id = OBS input name' per line, e.g. mic = Mic/Aux. Each becomes a point that is true while muted.">
+                <StackPanel>
+                    <TextBox Text="{Binding AudioInputs, UpdateSourceTrigger=LostFocus}"
+                             AcceptsReturn="True"
+                             MinLines="2"
+                             TextWrapping="NoWrap" />
+                    <TextBlock Text="{Binding Problems}" Foreground="#FF4D6A" FontSize="11" TextWrapping="Wrap" />
+                </StackPanel>
+            </settings:SettingsBlock>
+        </StackPanel>
+    </DataTemplate>
+
+</ResourceDictionary>

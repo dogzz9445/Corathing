@@ -29,9 +29,12 @@
     <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Links\ILinkConnection.cs" Link="Linked\ILinkConnection.cs" />
     <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Links\LinkDataSourceContext.cs" Link="Linked\LinkDataSourceContext.cs" />
     <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Links\LinkSettingsContext.cs" Link="Linked\LinkSettingsContext.cs" />
+    <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Links\DevicePointsEditor.cs" Link="Linked\DevicePointsEditor.cs" />
     <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Sockets\SocketDataSourceOption.cs" Link="Linked\SocketDataSourceOption.cs" />
     <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Sockets\SocketDataSourceOptionContext.cs" Link="Linked\SocketDataSourceOptionContext.cs" />
     <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Sockets\SocketDataSourceContext.cs" Link="Linked\SocketDataSourceContext.cs" />
+    <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\HttpDevices\*.cs" LinkBase="Linked\HttpDevices" />
+    <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Obs\*.cs" LinkBase="Linked\Obs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -92,15 +92,19 @@ public sealed record LayoutTemplateOptions(ITemplateEnvironment Environment, str
 /// - 값을 못 찾은 자리표시자가 든 글자는 통째로 빠진다: 목록의 항목이면 그 항목이, 속성이면 그 속성이 (위젯 기본값으로 돌아감).
 /// - 위젯의 <c>requires: [app:vscode, …]</c> 중 하나라도 값이 없으면 그 위젯이 빠진다.
 /// - 언어 번역(<see cref="LayoutTemplateTranslation.Text"/>)은 원문과 통째로 같은 글자에만 적용한다.
-///   타입·키·id·포인트·액션 이름과 "@key" 참조는 번역하지 않는다.
+///   타입·키·id·포인트·액션 이름, 액션 인자·장치 명령, "@key" 참조는 번역하지 않는다.
 /// 빠진 것은 경고 진단으로 남긴다.
 /// </summary>
 public static partial class LayoutTemplateInstantiator
 {
-    /// <summary>번역하지 않는 속성 (식별자라서 바뀌면 참조가 깨진다).</summary>
+    /// <summary>
+    /// 번역하지 않는 속성과 그 아래 전부. 식별자(바뀌면 참조가 깨짐)와 장치·프로그램에 그대로 가는 값
+    /// (액션 인자, 장치 명령, OBS 입력 이름).
+    /// </summary>
     private static readonly HashSet<string> IdentifierProperties = new(StringComparer.OrdinalIgnoreCase)
     {
         "apiVersion", "type", "key", "id", "point", "action", "logPoints", "requires", "background", "tags",
+        "arguments", "set", "query", "read", "input",
     };
 
     [GeneratedRegex(@"(?<!\$)\$\{([A-Za-z]+):([^}\s]+)\}")]
@@ -204,7 +208,8 @@ public static partial class LayoutTemplateInstantiator
             case JsonObject obj:
                 foreach (var (name, child) in obj.ToList())
                 {
-                    var replaced = Visit(child, $"{path}.{name}", name, environment, text, diagnostics, out var removeChild);
+                    var childText = IdentifierProperties.Contains(name) ? null : text;
+                    var replaced = Visit(child, $"{path}.{name}", name, environment, childText, diagnostics, out var removeChild);
                     if (removeChild)
                         obj.Remove(name);
                     else if (!ReferenceEquals(replaced, child))
@@ -400,6 +405,12 @@ public static class KnownApps
         ]),
         new("putty", "PuTTY", [@"%ProgramFiles%\PuTTY\putty.exe"]),
         new("slack", "Slack", [@"%LOCALAPPDATA%\slack\slack.exe"]),
+        new("zoom", "Zoom",
+        [
+            @"%APPDATA%\Zoom\bin\Zoom.exe",
+            @"%ProgramFiles%\Zoom\bin\Zoom.exe",
+        ]),
+        new("teams", "Microsoft Teams", [@"%LOCALAPPDATA%\Microsoft\WindowsApps\ms-teams.exe"]),
         new("spotify", "Spotify", [@"%APPDATA%\Spotify\Spotify.exe"]),
     ];
 

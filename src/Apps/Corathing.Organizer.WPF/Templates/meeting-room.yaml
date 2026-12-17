@@ -1,0 +1,163 @@
+# Corathing 템플릿. 규칙: src/Shared/Corathing.Contracts.Utils/Manifests/LayoutTemplate.cs
+# 회의실. 프로젝터는 PJLink(대부분의 업무용 프로젝터가 지원, TCP 4352)로 다룬다. host 를 프로젝터 주소로 바꾼다.
+# 프로젝터의 PJLink 인증(비밀번호)은 꺼 둬야 한다. 입력 번호: 3x = 디지털(HDMI), 1x = RGB, 2x = 비디오.
+# 전원을 켠 뒤 예열 중(POWR=3)에는 다른 명령에 ERR3 으로 답하는 기기가 많다.
+apiVersion: corathing.layout/v1
+template:
+  id: meeting-room
+  order: 80
+  category: Work
+  name: Meeting room
+  description: Projector power, picture mute and input (PJLink), a meeting timer, minutes and action items, and Zoom or Teams. Set the projector address in the data source settings.
+  translations:
+    ko:
+      name: 회의실
+      category: 업무
+      description: 프로젝터 전원·화면 끄기·입력 전환(PJLink), 회의 타이머, 회의록과 할 일, Zoom·Teams 바로가기. 데이터소스 설정에서 프로젝터 주소를 넣으세요.
+      text:
+        Meeting: 회의
+        Room: 회의실
+        Projector: 프로젝터
+        Picture mute: 화면 끄기
+        Power: 전원
+        Action items: 할 일
+        Meeting timer: 회의 타이머
+        Minutes: 회의록
+        Projector link: 프로젝터 연결
+        Share the minutes: 회의록 공유하기
+        Book the next meeting: 다음 회의 잡기
+dataSources:
+  - key: projector
+    type: Socket
+    title: Projector
+    options:
+      protocol: Tcp
+      host: 192.168.0.60
+      port: 4352
+      lineEnding: Cr
+      pollSeconds: 15
+      points:
+        - id: power
+          name: Power
+          kind: Boolean
+          set: "%1POWR {value}"
+          query: "%1POWR ?"
+          read: "^%1POWR=([01])$"
+        - id: mute
+          name: Picture mute
+          kind: Boolean
+          set: "%1AVMT {value}"
+          query: "%1AVMT ?"
+          read: "^%1AVMT=(3[01])$"
+          onText: "31"
+          offText: "30"
+  - key: actions
+    type: ToDo
+    title: Action items
+    options:
+      toDos:
+        - job: Share the minutes
+        - job: Book the next meeting
+projects:
+  - name: Meeting
+    workflows:
+      - name: Room
+        columns: 16
+        rows: 8
+        widgets:
+          - type: Toggle
+            column: 0
+            row: 0
+            width: 3
+            height: 2
+            options:
+              dataSourceId: "@projector"
+              point: power
+              label: Projector
+          - type: Toggle
+            column: 3
+            row: 0
+            width: 3
+            height: 2
+            options:
+              dataSourceId: "@projector"
+              point: mute
+              label: Picture mute
+          - type: ActionButton
+            column: 6
+            row: 0
+            width: 3
+            height: 1
+            options:
+              dataSourceId: "@projector"
+              action: send
+              label: HDMI 1
+              arguments:
+                value: "%1INPT 31"
+          - type: ActionButton
+            column: 6
+            row: 1
+            width: 3
+            height: 1
+            options:
+              dataSourceId: "@projector"
+              action: send
+              label: HDMI 2
+              arguments:
+                value: "%1INPT 32"
+          - type: Timer
+            title: Meeting timer
+            column: 9
+            row: 0
+            width: 3
+            height: 2
+          - type: Calendar
+            column: 12
+            row: 0
+            width: 4
+            height: 4
+          - type: Note
+            title: Minutes
+            column: 0
+            row: 2
+            width: 8
+            height: 6
+          - type: ToDoList
+            title: Action items
+            column: 8
+            row: 2
+            width: 4
+            height: 6
+            options:
+              toDoDataSourceId: "@actions"
+          - type: Opener
+            title: Zoom
+            column: 12
+            row: 4
+            width: 2
+            height: 2
+            requires: [app:zoom]
+            options:
+              openerType: Files
+              files: ["${app:zoom}"]
+          - type: Opener
+            title: Teams
+            column: 14
+            row: 4
+            width: 2
+            height: 2
+            requires: [app:teams]
+            options:
+              openerType: Files
+              files: ["${app:teams}"]
+          - type: ValueTile
+            title: Projector link
+            column: 12
+            row: 6
+            width: 4
+            height: 2
+            options:
+              dataSourceId: "@projector"
+              point: status
+              label: Projector link
+              showGraph: false

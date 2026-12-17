@@ -155,15 +155,27 @@ public sealed partial class DevicePointMap
         out string message, out LiveValue value, out string? error)
     {
         message = "";
-        value = LiveValue.Failed("not set");
-        error = null;
         if (string.IsNullOrEmpty(definition.Set))
         {
+            value = LiveValue.Failed("not set");
             error = $"'{definition.Id}' is read-only (no set template)";
             return false;
         }
+        if (!TryFormatValue(definition, valueText, out var inserted, out value, out error))
+            return false;
+        message = definition.Set.Replace("{value}", inserted, StringComparison.Ordinal);
+        return true;
+    }
 
-        string inserted;
+    /// <summary>
+    /// set 할 값을 해석해서 <c>{value}</c> 자리에 들어갈 글자와 그 값을 만든다 (참거짓은 on/off 글자, 숫자는 범위 검사).
+    /// </summary>
+    public static bool TryFormatValue(DevicePointDefinition definition, string? valueText,
+        out string inserted, out LiveValue value, out string? error)
+    {
+        inserted = "";
+        value = LiveValue.Failed("not set");
+        error = null;
         switch (definition.Kind)
         {
             case LiveValueKind.Boolean:
@@ -174,7 +186,7 @@ public sealed partial class DevicePointMap
                 }
                 inserted = on ? definition.OnText : definition.OffText;
                 value = LiveValue.FromBoolean(on);
-                break;
+                return true;
 
             case LiveValueKind.Number:
                 if (!LinkValues.TryParseNumber(valueText, out var number))
@@ -190,15 +202,13 @@ public sealed partial class DevicePointMap
                 }
                 inserted = LinkValues.FormatNumber(number);
                 value = LiveValue.FromNumber(number);
-                break;
+                return true;
 
             default:
                 inserted = valueText ?? "";
                 value = LiveValue.FromText(inserted);
-                break;
+                return true;
         }
-        message = definition.Set.Replace("{value}", inserted, StringComparison.Ordinal);
-        return true;
     }
 
     private static LiveValue Parse(DevicePointDefinition definition, string text, DateTimeOffset time)
