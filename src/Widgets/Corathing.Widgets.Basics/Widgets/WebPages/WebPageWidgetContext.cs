@@ -171,6 +171,7 @@ public partial class WebPageWidgetContext : WidgetContext
                 ApplicationTheme.Unknown => CoreWebView2PreferredColorScheme.Auto,
                 ApplicationTheme.Light => CoreWebView2PreferredColorScheme.Light,
                 ApplicationTheme.Dark => CoreWebView2PreferredColorScheme.Dark,
+                ApplicationTheme.Neon => CoreWebView2PreferredColorScheme.Dark,
                 _ => CoreWebView2PreferredColorScheme.Auto
             },
             WebPageTheme.Light => CoreWebView2PreferredColorScheme.Light,

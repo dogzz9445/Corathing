@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 
 using Corathing.Contracts.Attributes;
+using Corathing.Widgets.Basics.DataSources.ToDos;
 using Corathing.Widgets.Basics.DataSources.ExecutableApps;
 using Corathing.Widgets.Basics.Widgets.Openers;
 
@@ -21,5 +22,6 @@ public class ToDoListWidgetOption
     public bool IsShowDone { get; set; } = true;
     public bool IsShowTask { get; set; } = true;
 
+    [ReferenceCoraDataSourceProperty(typeof(ToDoDataSourceContext))]
     public Guid? ToDoDataSourceId { get; set; }
 }

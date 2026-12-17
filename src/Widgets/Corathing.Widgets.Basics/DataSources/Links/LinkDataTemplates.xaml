@@ -1,0 +1,109 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:Corathing.Widgets.Basics.DataSources.Links"
+                    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                    xmlns:settings="clr-namespace:Corathing.UI.WPF.Controls;assembly=Corathing.UI.WPF">
+
+    <!-- 소켓·시리얼 설정의 공통 부분 -->
+    <DataTemplate DataType="{x:Type local:LinkSettingsContext}">
+        <StackPanel>
+            <settings:SettingsBlock CategoryText="Link:"
+                                    Header="Format"
+                                    Description="Text: UTF-8. Hex: bytes written like 01 A0 FF.">
+                <ComboBox ItemsSource="{Binding Formats}"
+                          SelectedItem="{Binding Format}" />
+            </settings:SettingsBlock>
+            <settings:SettingsBlock CategoryText="Link:"
+                                    Header="Line ending"
+                                    Description="Text only: added to what you send and splits input into messages. None or Hex: each received chunk is a message.">
+                <ComboBox ItemsSource="{Binding LineEndings}"
+                          SelectedItem="{Binding LineEnding}" />
+            </settings:SettingsBlock>
+            <settings:SettingsBlock CategoryText="Link:"
+                                    Header="Connect automatically"
+                                    Description="Stay connected while a widget shows this data source.">
+                <CheckBox IsChecked="{Binding AutoConnect}" />
+            </settings:SettingsBlock>
+            <settings:SettingsBlock CategoryText="Link:"
+                                    Header="Reconnect after (s)"
+                                    Description="0: do not reconnect.">
+                <TextBox Text="{Binding ReconnectSeconds, UpdateSourceTrigger=LostFocus}" />
+            </settings:SettingsBlock>
+            <settings:SettingsBlock CategoryText="Link:"
+                                    Header="Ask device points every (s)"
+                                    Description="Sends each point's query. 0: only after connecting and after a set.">
+                <TextBox Text="{Binding PollSeconds, UpdateSourceTrigger=LostFocus}" />
+            </settings:SettingsBlock>
+            <settings:SettingsBlock CategoryText="Link:"
+                                    Header="Device points"
+                                    Description="Turn device commands into points. Set: text to send, {value} is replaced (true/false become on/off text). Query: text that asks for the value. Read: regex that finds it in a reply (group 'value' or the first group).">
+                <StackPanel>
+                    <!-- 표: 아래 DevicePointsEditor 템플릿 -->
+                    <ContentPresenter Content="{Binding Points}" />
+                    <TextBlock Text="{Binding Problems}" Foreground="#FF4D6A" FontSize="11" TextWrapping="Wrap" />
+                </StackPanel>
+            </settings:SettingsBlock>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- 장치 포인트 표 (소켓·시리얼·HTTP 장치 공통) -->
+    <DataTemplate DataType="{x:Type local:DevicePointsEditor}">
+        <StackPanel>
+            <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:DevicePointRowContext}">
+                        <Grid Margin="0 0 0 8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="1.5*" />
+                                <ColumnDefinition Width="1*" />
+                                <ColumnDefinition Width="1*" />
+                                <ColumnDefinition Width="1*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Row="0" Grid.Column="0" Margin="0 0 4 2" ToolTip="id" Text="{Binding Id, UpdateSourceTrigger=LostFocus}" />
+                            <TextBox Grid.Row="0" Grid.Column="1" Margin="0 0 4 2" ToolTip="name" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                            <ComboBox Grid.Row="0" Grid.Column="2" Margin="0 0 4 2" ToolTip="kind"
+                                      ItemsSource="{Binding DataContext.Kinds, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                      SelectedItem="{Binding Kind}" />
+                            <TextBox Grid.Row="0" Grid.Column="3" Margin="0 0 4 2" ToolTip="unit" Text="{Binding Unit, UpdateSourceTrigger=LostFocus}" />
+                            <TextBox Grid.Row="0" Grid.Column="4" Margin="0 0 4 2" ToolTip="minimum" Text="{Binding Minimum, UpdateSourceTrigger=LostFocus}" />
+                            <TextBox Grid.Row="0" Grid.Column="5" Margin="0 0 4 2" ToolTip="maximum" Text="{Binding Maximum, UpdateSourceTrigger=LostFocus}" />
+                            <ui:Button Grid.Row="0" Grid.Column="6"
+                                       Style="{StaticResource IconButton24}"
+                                       Icon="{ui:SymbolIcon Delete24}"
+                                       ToolTip="Remove"
+                                       Command="{Binding DataContext.RemovePointCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                       CommandParameter="{Binding}" />
+                            <Grid Grid.Row="1" Grid.ColumnSpan="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="1.5*" />
+                                    <ColumnDefinition Width="2.5*" />
+                                    <ColumnDefinition Width="1*" />
+                                    <ColumnDefinition Width="1*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0" Margin="0 0 4 0" ToolTip="set (e.g. PWR {value})" Text="{Binding Set, UpdateSourceTrigger=LostFocus}" />
+                                <TextBox Grid.Column="1" Margin="0 0 4 0" ToolTip="query (e.g. PWR?)" Text="{Binding Query, UpdateSourceTrigger=LostFocus}" />
+                                <TextBox Grid.Column="2" Margin="0 0 4 0" ToolTip="read regex (e.g. ^PWR=(\d)$)" Text="{Binding Read, UpdateSourceTrigger=LostFocus}" />
+                                <TextBox Grid.Column="3" Margin="0 0 4 0" ToolTip="on text" Text="{Binding OnText, UpdateSourceTrigger=LostFocus}" />
+                                <TextBox Grid.Column="4" Margin="0 0 4 0" ToolTip="off text" Text="{Binding OffText, UpdateSourceTrigger=LostFocus}" />
+                            </Grid>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ui:Button HorizontalAlignment="Left"
+                       Margin="0 4 0 0"
+                       Icon="{ui:SymbolIcon Add24}"
+                       Content="Add device point"
+                       Command="{Binding AddPointCommand}" />
+        </StackPanel>
+    </DataTemplate>
+
+</ResourceDictionary>

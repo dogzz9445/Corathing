@@ -1,0 +1,176 @@
+# Corathing 템플릿. 규칙: src/Shared/Corathing.Contracts.Utils/Manifests/LayoutTemplate.cs
+# 집 안 IoT. 장치 주소(baseUrl)는 예시라서 우리 집 기기 주소로 바꿔야 한다.
+# - light: Tasmota 펌웨어 전구·스위치 (HTTP API /cm?cmnd=...). 웹 화면 비밀번호를 쓰면 경로에 &user=admin&password=… 를 붙인다.
+# - plug: Shelly 2세대(Plus/Pro) 플러그 (/rpc/Switch.*). 1세대는 /relay/0?turn={value} 와 "ison":(true|false).
+# - Home Assistant 기기는 HTTP 장치의 headers 에 Authorization: Bearer <장기 토큰> 을 넣고
+#   set: "POST /api/services/light/turn_{value} {\"entity_id\":\"light.desk\"}" (onText on, offText off),
+#   query: /api/states/light.desk, read: "\"state\":\"(on|off)\"" 처럼 쓴다.
+# - weather: Open-Meteo (키 없음). 주소의 latitude/longitude 를 사는 곳으로 바꾼다 (지금은 서울).
+apiVersion: corathing.layout/v1
+template:
+  id: home-iot
+  order: 70
+  category: Home
+  name: Home IoT
+  description: A smart light (Tasmota), a smart plug with power use (Shelly), outdoor temperature and your Home Assistant page. Change the device addresses in the data source settings.
+  translations:
+    ko:
+      name: 홈 IoT
+      category: 홈
+      description: 스마트 전구(Tasmota), 전력량이 보이는 스마트 플러그(Shelly), 바깥 기온, Home Assistant 화면. 데이터소스 설정에서 기기 주소를 우리 집 것으로 바꾸세요.
+      text:
+        Home: 집
+        Living room: 거실
+        Living room light: 거실 조명
+        Brightness: 밝기
+        Night light: 수면등
+        Desk plug: 책상 플러그
+        Power use: 전력
+        Outside: 바깥 기온
+        Power: 전원
+        House notes: 집 메모
+        Weather: 날씨
+dataSources:
+  - key: light
+    type: HttpDevice
+    title: Living room light
+    options:
+      baseUrl: http://192.168.0.50
+      pollSeconds: 10
+      points:
+        - id: power
+          name: Power
+          kind: Boolean
+          set: /cm?cmnd=Power%20{value}
+          query: /cm?cmnd=State
+          read: '"POWER\d?":"(ON|OFF)"'
+          onText: "ON"
+          offText: "OFF"
+        - id: dimmer
+          name: Brightness
+          kind: Number
+          unit: "%"
+          minimum: 0
+          maximum: 100
+          set: /cm?cmnd=Dimmer%20{value}
+          query: /cm?cmnd=State
+          read: '"Dimmer":(\d+)'
+  - key: plug
+    type: HttpDevice
+    title: Desk plug
+    options:
+      baseUrl: http://192.168.0.51
+      pollSeconds: 10
+      points:
+        - id: power
+          name: Power
+          kind: Boolean
+          set: /rpc/Switch.Set?id=0&on={value}
+          query: /rpc/Switch.GetStatus?id=0
+          read: '"output":(true|false)'
+          onText: "true"
+          offText: "false"
+        - id: watts
+          name: Power use
+          kind: Number
+          unit: W
+          minimum: 0
+          query: /rpc/Switch.GetStatus?id=0
+          read: '"apower":(-?[0-9.]+)'
+  - key: weather
+    type: Metric
+    title: Weather
+    options:
+      kind: Http
+      url: https://api.open-meteo.com/v1/forecast?latitude=37.57&longitude=126.98&current=temperature_2m
+      valuePath: current.temperature_2m
+      unit: °C
+      intervalSeconds: 900
+projects:
+  - name: Home
+    workflows:
+      - name: Living room
+        columns: 16
+        rows: 8
+        widgets:
+          - type: Toggle
+            column: 0
+            row: 0
+            width: 3
+            height: 2
+            options:
+              dataSourceId: "@light"
+              point: power
+              label: Living room light
+          - type: Slider
+            column: 3
+            row: 0
+            width: 5
+            height: 1
+            options:
+              dataSourceId: "@light"
+              point: dimmer
+              label: Brightness
+              step: 10
+          - type: ActionButton
+            column: 3
+            row: 1
+            width: 5
+            height: 1
+            options:
+              dataSourceId: "@light"
+              action: set
+              label: Night light
+              arguments:
+                point: dimmer
+                value: "10"
+          - type: Toggle
+            column: 8
+            row: 0
+            width: 3
+            height: 2
+            options:
+              dataSourceId: "@plug"
+              point: power
+              label: Desk plug
+          - type: ValueTile
+            title: Power use
+            column: 11
+            row: 0
+            width: 3
+            height: 2
+            options:
+              dataSourceId: "@plug"
+              point: watts
+              label: Power use
+              decimals: 0
+          - type: ValueTile
+            title: Outside
+            column: 14
+            row: 0
+            width: 2
+            height: 2
+            options:
+              dataSourceId: "@weather"
+              point: value
+              label: Outside
+              decimals: 1
+          - type: WebPage
+            title: Home Assistant
+            column: 0
+            row: 2
+            width: 10
+            height: 6
+            options:
+              url: http://homeassistant.local:8123
+          - type: Calendar
+            column: 10
+            row: 2
+            width: 6
+            height: 3
+          - type: Note
+            title: House notes
+            column: 10
+            row: 5
+            width: 6
+            height: 3

@@ -1,0 +1,163 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- ================================================================ -->
+    <!-- Neon Theme (default)                                             -->
+    <!-- Deep violet-black surfaces + cyan primary glow + magenta accent  -->
+    <!-- Same brush keys as Light.xaml / Dark.xaml so it can be swapped   -->
+    <!-- by ThemeService. Third party (WPF-UI, MahApps, MaterialDesign)   -->
+    <!-- keys are overridden in NeonOverlay.xaml.                          -->
+    <!-- ================================================================ -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="pack://application:,,,/Corathing.UI.WPF;component/Themes/Generic.xaml" />
+        <ResourceDictionary Source="pack://application:,,,/Corathing.UI.WPF;component/Themes/BootstrapDark.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- 1. Neon Palette -->
+    <Color x:Key="NeonTheme_BackgroundColor">#07060F</Color>
+    <Color x:Key="NeonTheme_SurfaceColor">#0E0C1F</Color>
+    <Color x:Key="NeonTheme_SurfaceHighColor">#16133A</Color>
+    <Color x:Key="NeonTheme_SurfaceLowColor">#030208</Color>
+
+    <Color x:Key="NeonTheme_CyanLightColor">#7DF9FF</Color>
+    <Color x:Key="NeonTheme_CyanColor">#00E5FF</Color>
+    <Color x:Key="NeonTheme_CyanDarkColor">#00A3B8</Color>
+    <Color x:Key="NeonTheme_CyanTransparentColor">#2600E5FF</Color>
+
+    <Color x:Key="NeonTheme_MagentaLightColor">#FF7AE6</Color>
+    <Color x:Key="NeonTheme_MagentaColor">#FF2BD6</Color>
+    <Color x:Key="NeonTheme_MagentaDarkColor">#B8009A</Color>
+
+    <Color x:Key="NeonTheme_TextPrimaryColor">#E8FCFF</Color>
+    <Color x:Key="NeonTheme_TextSecondaryColor">#C2B3E8F0</Color>
+    <Color x:Key="NeonTheme_TextTertiaryColor">#8C7FB8C2</Color>
+    <Color x:Key="NeonTheme_TextDisabledColor">#664D6A70</Color>
+    <Color x:Key="NeonTheme_TextOnAccentColor">#07060F</Color>
+
+    <Color x:Key="NeonTheme_ControlFillColor">#1400E5FF</Color>
+    <Color x:Key="NeonTheme_ControlFillHoverColor">#2600E5FF</Color>
+    <Color x:Key="NeonTheme_ControlFillPressedColor">#0A00E5FF</Color>
+    <Color x:Key="NeonTheme_ControlFillDisabledColor">#0AFFFFFF</Color>
+
+    <Color x:Key="NeonTheme_BorderColor">#5900E5FF</Color>
+    <Color x:Key="NeonTheme_BorderStrongColor">#B300E5FF</Color>
+
+    <!-- 2. Primary (surfaces) -->
+    <SolidColorBrush x:Key="PrimaryHueLightBrush"
+                     Color="{StaticResource NeonTheme_SurfaceHighColor}" />
+    <SolidColorBrush x:Key="PrimaryHueLightForegroundBrush"
+                     Color="{StaticResource NeonTheme_CyanLightColor}" />
+    <SolidColorBrush x:Key="PrimaryHueMidBrush"
+                     Color="{StaticResource NeonTheme_SurfaceColor}" />
+    <SolidColorBrush x:Key="PrimaryHueMidForegroundBrush"
+                     Color="{StaticResource NeonTheme_TextPrimaryColor}" />
+    <SolidColorBrush x:Key="PrimaryHueDarkBrush"
+                     Color="{StaticResource NeonTheme_SurfaceLowColor}" />
+    <SolidColorBrush x:Key="PrimaryHueDarkForegroundBrush"
+                     Color="{StaticResource NeonTheme_TextPrimaryColor}" />
+
+    <!-- 3. Secondary (neon cyan) -->
+    <SolidColorBrush x:Key="SecondaryHueLightBrush"
+                     Color="{StaticResource NeonTheme_CyanLightColor}" />
+    <SolidColorBrush x:Key="SecondaryHueLightForegroundBrush"
+                     Color="{StaticResource NeonTheme_TextOnAccentColor}" />
+    <SolidColorBrush x:Key="SecondaryHueMidBrush"
+                     Color="{StaticResource NeonTheme_CyanColor}" />
+    <SolidColorBrush x:Key="SecondaryHueMidForegroundBrush"
+                     Color="{StaticResource NeonTheme_TextOnAccentColor}" />
+    <SolidColorBrush x:Key="SecondaryHueDarkBrush"
+                     Color="{StaticResource NeonTheme_CyanDarkColor}" />
+    <SolidColorBrush x:Key="SecondaryHueDarkForegroundBrush"
+                     Color="{StaticResource NeonTheme_TextPrimaryColor}" />
+
+    <!-- 4. Neon accent brushes (for widgets that want explicit neon colors) -->
+    <SolidColorBrush x:Key="NeonCyanBrush"
+                     Color="{StaticResource NeonTheme_CyanColor}" />
+    <SolidColorBrush x:Key="NeonMagentaBrush"
+                     Color="{StaticResource NeonTheme_MagentaColor}" />
+    <SolidColorBrush x:Key="NeonBorderBrush"
+                     Color="{StaticResource NeonTheme_BorderColor}" />
+    <LinearGradientBrush x:Key="NeonAccentGradientBrush"
+                         StartPoint="0,0"
+                         EndPoint="1,1">
+        <GradientStop Offset="0"
+                      Color="{StaticResource NeonTheme_CyanColor}" />
+        <GradientStop Offset="1"
+                      Color="{StaticResource NeonTheme_MagentaColor}" />
+    </LinearGradientBrush>
+
+    <!-- 5. Text Fill -->
+    <SolidColorBrush x:Key="TextFillColorPrimaryBrush"
+                     Color="{StaticResource NeonTheme_TextPrimaryColor}" />
+    <SolidColorBrush x:Key="TextFillColorSecondaryBrush"
+                     Color="{StaticResource NeonTheme_TextSecondaryColor}" />
+    <SolidColorBrush x:Key="TextFillColorTertiaryBrush"
+                     Color="{StaticResource NeonTheme_TextTertiaryColor}" />
+    <SolidColorBrush x:Key="TextFillColorDisabledBrush"
+                     Color="{StaticResource NeonTheme_TextDisabledColor}" />
+    <SolidColorBrush x:Key="TextFillColorPlaceholderBrush"
+                     Color="{StaticResource NeonTheme_TextTertiaryColor}" />
+    <SolidColorBrush x:Key="TextFillColorInverseBrush"
+                     Color="{StaticResource NeonTheme_TextOnAccentColor}" />
+
+    <!-- 6. Text Fill Accent -->
+    <SolidColorBrush x:Key="TextFillAccentColorPrimaryBrush"
+                     Color="{StaticResource NeonTheme_CyanColor}" />
+    <SolidColorBrush x:Key="TextFillAccentColorSecondaryBrush"
+                     Color="{StaticResource NeonTheme_MagentaColor}" />
+    <SolidColorBrush x:Key="TextFillAccentColorTertiaryBrush"
+                     Color="{StaticResource NeonTheme_CyanDarkColor}" />
+    <SolidColorBrush x:Key="TextFillAccentColorDisabledBrush"
+                     Color="{StaticResource NeonTheme_TextDisabledColor}" />
+    <SolidColorBrush x:Key="TextFillAccentPlaceholderColorBrush"
+                     Color="{StaticResource NeonTheme_TextTertiaryColor}" />
+
+    <!-- 7. Control Background -->
+    <SolidColorBrush x:Key="ControlBackground"
+                     Color="{StaticResource NeonTheme_ControlFillColor}" />
+    <SolidColorBrush x:Key="ControlBackgroundHover"
+                     Color="{StaticResource NeonTheme_ControlFillHoverColor}" />
+    <SolidColorBrush x:Key="ControlBackgroundPressed"
+                     Color="{StaticResource NeonTheme_ControlFillPressedColor}" />
+    <SolidColorBrush x:Key="ControlBackgroundDisabled"
+                     Color="{StaticResource NeonTheme_ControlFillDisabledColor}" />
+
+    <!-- 8. Control Accent Background -->
+    <SolidColorBrush x:Key="ControlAccentBackground"
+                     Color="{StaticResource NeonTheme_CyanColor}" />
+    <SolidColorBrush x:Key="ControlAccentBackgroundHover"
+                     Color="{StaticResource NeonTheme_CyanLightColor}" />
+    <SolidColorBrush x:Key="ControlAccentBackgroundPressed"
+                     Color="{StaticResource NeonTheme_CyanDarkColor}" />
+    <SolidColorBrush x:Key="ControlAccentBackgroundDisabled"
+                     Color="{StaticResource NeonTheme_ControlFillDisabledColor}" />
+    <SolidColorBrush x:Key="ControlAccentBackgroundFocusHighlight"
+                     Color="{StaticResource NeonTheme_CyanTransparentColor}" />
+
+    <!-- 9. Control Foreground -->
+    <SolidColorBrush x:Key="ControlForeground"
+                     Color="{StaticResource NeonTheme_TextPrimaryColor}" />
+    <SolidColorBrush x:Key="ControlForegroundHover"
+                     Color="{StaticResource NeonTheme_CyanLightColor}" />
+    <SolidColorBrush x:Key="ControlForegroundPressed"
+                     Color="{StaticResource NeonTheme_TextSecondaryColor}" />
+    <SolidColorBrush x:Key="ControlForegroundDisabled"
+                     Color="{StaticResource NeonTheme_TextDisabledColor}" />
+
+    <!-- 10. Control Accent Foreground (text drawn on top of neon accent fill) -->
+    <SolidColorBrush x:Key="ControlAccentForeground"
+                     Color="{StaticResource NeonTheme_TextOnAccentColor}" />
+    <SolidColorBrush x:Key="ControlAccentForegroundHover"
+                     Color="{StaticResource NeonTheme_TextOnAccentColor}" />
+    <SolidColorBrush x:Key="ControlAccentForegroundPressed"
+                     Color="{StaticResource NeonTheme_TextOnAccentColor}" />
+    <SolidColorBrush x:Key="ControlAccentForegroundDisabled"
+                     Color="{StaticResource NeonTheme_TextDisabledColor}" />
+
+    <!-- 11. Widget host glow -->
+    <DropShadowEffect x:Key="WidgetHostEffect"
+                      BlurRadius="18"
+                      Opacity="0.55"
+                      ShadowDepth="0"
+                      Color="{StaticResource NeonTheme_CyanColor}" />
+
+</ResourceDictionary>

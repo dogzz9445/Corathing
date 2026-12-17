@@ -95,7 +95,6 @@
           "1d9d1613-9201-49e9-9f6c-4e8a80c143f6",
           "ad39eb37-6e1a-4b3c-ad9d-003abcb0f52f",
           "d37f60cc-c038-401b-89c3-0dbd2befae1f",
-          "2fcf82b1-591d-4501-a254-dfd3204863a3",
           "f466ddaa-db7b-428e-8de5-0decd370583f",
           "5a3b6982-a36a-4856-9adc-c793ce829d84"
         ],
@@ -173,28 +172,6 @@
           "Title": "TimerWidgetViewModel",
           "Tags": null,
           "VisibleTitle": false,
-          "UseDefaultBackgroundColor": true,
-          "BackgroundColor": "#FFFFFF"
-        },
-        "CustomSettings": null
-      },
-      {
-        "Id": "2fcf82b1-591d-4501-a254-dfd3204863a3",
-        "PackageReference": {
-          "PackageId": "d8c5ab52-d303-4dfa-b1d7-0af6ecd24814",
-          "PackageTitle": null,
-          "AssemblyName": "Corathing.Widgets.Basics",
-          "AssemblyVersion": "1.0.0.0"
-        },
-        "CoreSettings": {
-          "TypeName": "Corathing.Widgets.Basics.Widgets.Monacos.MonacoWidgetContext",
-          "RowIndex": 0,
-          "ColumnIndex": 15,
-          "RowSpan": 7,
-          "ColumnSpan": 9,
-          "Title": "MonacoWidgetContext",
-          "Tags": null,
-          "VisibleTitle": true,
           "UseDefaultBackgroundColor": true,
           "BackgroundColor": "#FFFFFF"
         },

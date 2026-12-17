@@ -55,4 +55,13 @@ public interface IAppStateService
     void RemoveWidget(Guid widgetId);
 
     void Flush();
+
+    /// <summary>대기 중인 변경을 디스크에 쓰고 끝날 때까지 기다린다.</summary>
+    Task FlushAsync();
+
+    /// <summary>현재 상태 파일(cora-organizer-settings.json)의 경로.</summary>
+    string GetStateFilePath();
+
+    /// <summary>상태 파일을 같은 폴더에 시각이 붙은 .bak 으로 복사하고 그 경로를 돌려준다. 파일이 없으면 null.</summary>
+    Task<string?> BackupStateFileAsync();
 }

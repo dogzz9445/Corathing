@@ -208,6 +208,6 @@ public partial class ToDoListWidgetContext : WidgetContext, IDropTarget, IDragPr
 
     public IEnumerable SortDropTargetItems(IEnumerable items)
     {
-        throw new NotImplementedException();
+        return items;
     }
 }

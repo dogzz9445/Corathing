@@ -18,6 +18,41 @@ public class DataSourceService(IServiceProvider services) : IDataSourceService
 {
     public Dictionary<Guid, DataSourceContext> DataSourceContexts { get; } = new();
 
+    /// <summary>복원을 시도한 저장 상태 Id. (명시적으로 컨텍스트만 뺀 데이터소스가 다시 살아나지 않게)</summary>
+    private readonly HashSet<Guid> _restoreAttempted = new();
+
+    /// <summary>
+    /// 상태 파일에 저장된 데이터소스를 컨텍스트로 복원한다.
+    /// 예전에는 저장만 되고 시작할 때 복원되지 않아서, 위젯이 가리키는 Id 를 못 찾고 매번 빈 데이터소스를 새로 만들었다
+    /// (할 일 목록 등이 재시작 후 사라지고, 빈 데이터소스가 파일에 계속 쌓임).
+    /// 처음 조회될 때 한 번에 복원한다 (패키지 로드 이후 시점).
+    /// </summary>
+    private void EnsureRestored()
+    {
+        List<Contracts.Bases.DataSourceState>? saved;
+        try
+        {
+            saved = services.GetService<IAppStateService>()?.GetAppDashboardState()?.DataSources;
+        }
+        catch (ArgumentNullException)
+        {
+            return; // 상태가 아직 로드되지 않음
+        }
+        if (saved == null || saved.Count == 0)
+            return;
+
+        var packageService = services.GetRequiredService<IPackageService>();
+        foreach (var state in saved.ToList())
+        {
+            if (state == null || DataSourceContexts.ContainsKey(state.Id) || !_restoreAttempted.Add(state.Id))
+                continue;
+
+            var context = packageService.CreateDataSourceContext(state.CoreSettings?.TypeName, state);
+            if (context?.DataSourceId != null)
+                DataSourceContexts[context.DataSourceId.Value] = context;
+        }
+    }
+
     public T? GetOrFirstOrCreateDataSourceContext<T>(Guid? guid) where T : DataSourceContext
     {
         var dataContext = GetDataSourceContext<T>(guid);
@@ -29,9 +64,12 @@ public class DataSourceService(IServiceProvider services) : IDataSourceService
 
     public T? FirstOrCreateDataSourceContext<T>() where T : DataSourceContext
     {
-        var pair = DataSourceContexts.FirstOrDefault();
-        if (pair.Value != null)
-            return pair.Value as T;
+        EnsureRestored();
+        // 다른 타입의 데이터소스가 먼저 등록돼 있으면 null 이 반환되던 문제 수정:
+        // 요청한 타입 T 중 첫 번째를 찾고, 없으면 새로 만든다.
+        var existing = DataSourceContexts.Values.OfType<T>().FirstOrDefault();
+        if (existing != null)
+            return existing;
 
         return CreateDataSourceContext<T>();
     }
@@ -50,6 +88,8 @@ public class DataSourceService(IServiceProvider services) : IDataSourceService
     {
         var packageService = services.GetRequiredService<IPackageService>();
         var dataContext = packageService.CreateDataSourceContext(contextFullName);
+        if (dataContext?.State == null)
+            return null;
 
         var appStateService = services.GetRequiredService<IAppStateService>();
         appStateService.UpdateDataSource(dataContext.State);
@@ -66,6 +106,7 @@ public class DataSourceService(IServiceProvider services) : IDataSourceService
 
     public T? GetDataSourceContext<T>(Guid? dataSourceStateId) where T : DataSourceContext
     {
+        EnsureRestored();
         if (dataSourceStateId == null)
         {
             return null;
@@ -82,6 +123,8 @@ public class DataSourceService(IServiceProvider services) : IDataSourceService
         // TODO:
         // 모든 위젯에서 해당 연결 끊기
         //WeakReferenceMessenger.Default.Send(new DataSourceRemovedMessage(context.State.Id));
+        if (dataSourceContext?.State == null)
+            return;
 
         var appStateService = services.GetRequiredService<IAppStateService>();
         appStateService.RemoveDataSource(dataSourceContext.State.Id);
@@ -134,6 +177,7 @@ public class DataSourceService(IServiceProvider services) : IDataSourceService
 
     public IEnumerable<DataSourceContext> GetAllDataSourceContexts(Type? dataSourceContext)
     {
+        EnsureRestored();
         if (dataSourceContext == null)
         {
             return DataSourceContexts.Values;
@@ -143,11 +187,13 @@ public class DataSourceService(IServiceProvider services) : IDataSourceService
 
     public IEnumerable<T> GetAllDataSourceContexts<T>()
     {
+        EnsureRestored();
         return DataSourceContexts.Values.OfType<T>();
     }
 
     public IEnumerable<T> GetDataSourceContexts<T>()
     {
+        EnsureRestored();
         return DataSourceContexts.Values.OfType<T>();
     }
 }

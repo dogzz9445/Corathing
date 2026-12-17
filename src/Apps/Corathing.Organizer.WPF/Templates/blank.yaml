@@ -1,0 +1,22 @@
+# Corathing 템플릿. 규칙: src/Shared/Corathing.Contracts.Utils/Manifests/LayoutTemplate.cs
+apiVersion: corathing.layout/v1
+template:
+  id: blank
+  order: 90
+  category: Basic
+  name: Blank board
+  description: An empty board to fill yourself, or to hand to an AI with a layout manifest.
+  translations:
+    ko:
+      name: 빈 보드
+      category: 기본
+      description: 직접 채우거나 AI 에게 레이아웃 매니페스트로 맡길 빈 보드.
+      text:
+        My board: 내 보드
+        Main: 메인
+projects:
+  - name: My board
+    workflows:
+      - name: Main
+        columns: 16
+        rows: 8

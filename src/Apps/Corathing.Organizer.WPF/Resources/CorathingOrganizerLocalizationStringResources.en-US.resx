@@ -126,6 +126,9 @@
   <data name="Corathing.Organizer.WPF.Dark" xml:space="preserve">
     <value>Dark</value>
   </data>
+  <data name="Corathing.Organizer.WPF.Neon" xml:space="preserve">
+    <value>Neon</value>
+  </data>
   <data name="Corathing.Organizer.WPF.AppTheme" xml:space="preserve">
     <value>App Theme</value>
   </data>
@@ -203,5 +206,32 @@
   </data>
   <data name="Corathing.Organizer.AddFolder" xml:space="preserve">
     <value>Add Folder</value>
+  </data>
+  <data name="Corathing.Organizer.TemplateGalleryTitle" xml:space="preserve">
+    <value>Template gallery</value>
+  </data>
+  <data name="Corathing.Organizer.TemplateFirstRunHint" xml:space="preserve">
+    <value>Pick a board to start with. It is filled in with the folders and apps found on this PC. You can open this gallery again from the button at the top.</value>
+  </data>
+  <data name="Corathing.Organizer.TemplateAddAsProject" xml:space="preserve">
+    <value>Add as a new project</value>
+  </data>
+  <data name="Corathing.Organizer.TemplateReplaceAll" xml:space="preserve">
+    <value>Replace all boards</value>
+  </data>
+  <data name="Corathing.Organizer.TemplateKeepCurrent" xml:space="preserve">
+    <value>Keep the current board</value>
+  </data>
+  <data name="Corathing.Organizer.TemplateOpenFolder" xml:space="preserve">
+    <value>Open my template folder</value>
+  </data>
+  <data name="Corathing.Organizer.TemplateReload" xml:space="preserve">
+    <value>Reload</value>
+  </data>
+  <data name="Corathing.Organizer.TemplateReplaceConfirm" xml:space="preserve">
+    <value>Replace all boards with this template? The current settings file is backed up first.</value>
+  </data>
+  <data name="Corathing.Organizer.TemplateApplyFailed" xml:space="preserve">
+    <value>The dashboard is not ready. Try again.</value>
   </data>
 </root>

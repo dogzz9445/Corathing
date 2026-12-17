@@ -1,0 +1,118 @@
+# Corathing 템플릿 (갤러리에 나옴). 템플릿 = 레이아웃 매니페스트 + template 블록.
+# ${folder:...}, ${app:...} 같은 자리표시자는 적용할 때 이 PC 값으로 채워지고, 없으면 그 항목이 빠진다.
+# 규칙: src/Shared/Corathing.Contracts.Utils/Manifests/LayoutTemplate.cs
+apiVersion: corathing.layout/v1
+template:
+  id: everyday
+  order: 10
+  category: Everyday
+  name: Everyday
+  description: To-dos, calendar, a focus timer, a memo and your everyday folders on one board.
+  translations:
+    ko:
+      name: 일상
+      category: 일상
+      description: 할 일, 달력, 집중 타이머, 메모, 자주 여는 폴더를 한 화면에.
+      text:
+        Home: 홈
+        Today: 오늘
+        Notes: 메모
+        To-do: 할 일
+        Focus: 집중
+        Memo: 메모
+        Documents: 문서
+        Downloads: 다운로드
+        Desktop: 바탕 화면
+        This PC: 이 PC
+        Drag widgets around after pressing the edit button at the top: 위쪽 편집 버튼을 누르고 위젯을 옮기거나 크기를 바꿔 보기
+        Open the template gallery to add another board: 템플릿 갤러리에서 다른 보드 추가해 보기
+        Check off this list when you are done: 다 했으면 이 목록을 체크하기
+dataSources:
+  - key: today
+    type: ToDo
+    title: To-do
+    options:
+      toDos:
+        - job: Drag widgets around after pressing the edit button at the top
+        - job: Open the template gallery to add another board
+        - job: Check off this list when you are done
+  - key: pc
+    type: SystemMetrics
+    title: This PC
+projects:
+  - name: Home
+    workflows:
+      - name: Today
+        columns: 16
+        rows: 8
+        widgets:
+          - type: ToDoList
+            title: To-do
+            column: 0
+            row: 0
+            width: 4
+            height: 8
+            options:
+              toDoDataSourceId: "@today"
+          - type: Calendar
+            column: 4
+            row: 0
+            width: 4
+            height: 4
+          - type: Note
+            title: Memo
+            column: 8
+            row: 0
+            width: 5
+            height: 4
+          - type: Timer
+            title: Focus
+            column: 13
+            row: 0
+            width: 3
+            height: 2
+          - type: SystemMonitor
+            title: This PC
+            column: 13
+            row: 2
+            width: 3
+            height: 2
+            options:
+              showNetwork: false
+              systemMetricsDataSourceId: "@pc"
+          - type: Opener
+            title: Documents
+            column: 4
+            row: 4
+            width: 2
+            height: 2
+            requires: [folder:documents]
+            options:
+              openerType: Folders
+              folders: ["${folder:documents}"]
+          - type: Opener
+            title: Downloads
+            column: 6
+            row: 4
+            width: 2
+            height: 2
+            requires: [folder:downloads]
+            options:
+              openerType: Folders
+              folders: ["${folder:downloads}"]
+          - type: Opener
+            title: Desktop
+            column: 8
+            row: 4
+            width: 2
+            height: 2
+            requires: [folder:desktop]
+            options:
+              openerType: Folders
+              folders: ["${folder:desktop}"]
+      - name: Notes
+        widgets:
+          - type: Note
+            title: Memo
+            width: 8
+            height: 6

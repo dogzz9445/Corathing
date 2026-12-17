@@ -30,14 +30,17 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="9.0.9" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.9" />
-    <PackageReference Include="Microsoft.Extensions.Configuration" Version="9.0.9" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="9.0.9" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="9.0.9" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="9.0.9" />
-    <PackageReference Include="Microsoft.Extensions.Localization.Abstractions" Version="9.0.9" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Localization.Abstractions" Version="10.0.16" />
     <PackageReference Include="Usa.Smart.Navigation.Windows" Version="2.16.0" />
+    <!-- 위젯 플러그인(시리얼 포트 데이터소스)이 쓰는 패키지. 패키지의 기본 DLL 은 "지원 안 함" 껍데기이고 Windows 구현은
+         runtimes/win 에 있어서, 플러그인 폴더를 복사하는 방식으로는 고를 수 없다. 앱이 참조하면 앱의 deps.json 이 고른다. 백서 D-24 -->
+    <PackageReference Include="System.IO.Ports" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
@@ -47,13 +50,59 @@
     <ProjectReference Include="..\Corathing.Organizer\Corathing.Organizer.csproj" />
   </ItemGroup>
 
-  <Target Name="BuildDependentProject" BeforeTargets="Build">
-    <MSBuild Projects="..\..\Widgets\Corathing.Widgets.Basics\Corathing.Widgets.Basics.csproj" Targets="Build" Properties="Configuration=$(Configuration);Platform=$(Platform)" />
+  <!--
+    위젯 플러그인(Corathing.Widgets.Basics) 은 ProjectReference 가 아니라 DLL Reference 로 참조한다.
+    (런타임에 PackageService.LoadDLL 로 리플렉션 로드하는 플러그인 구조)
+    1. BuildWidgetPackages : 참조 해석(ResolveAssemblyReferences) 전에 위젯 프로젝트를 먼저 빌드.
+       - 예전엔 BeforeTargets="Build" 라서 컴파일이 끝난 뒤에야 실행됐고, 솔루션 빌드 순서에 우연히 기대고 있었다.
+       - publish 의 RuntimeIdentifier/SelfContained 가 상속되면 출력 경로가 달라져 HintPath 가 깨지므로 제거한다.
+    2. CopyWidgetPackages / PublishWidgetPackages : 위젯 출력 폴더 전체(DLL + WebView2 등 의존성)를
+       앱 출력/게시 폴더로 복사. Reference 의 Private=false 라서 이 단계가 없으면 런타임에 DLL 이 없다.
+  -->
+  <PropertyGroup>
+    <WidgetsBasicsProject>$(MSBuildThisFileDirectory)..\..\Widgets\Corathing.Widgets.Basics\Corathing.Widgets.Basics.csproj</WidgetsBasicsProject>
+    <WidgetsBasicsOutDir>$(MSBuildThisFileDirectory)..\..\Widgets\Corathing.Widgets.Basics\bin\$(Configuration)\net10.0-windows10.0.19041.0\</WidgetsBasicsOutDir>
+  </PropertyGroup>
+
+  <!-- WPF 마크업 2차 컴파일용 임시 프로젝트(*_wpftmp)에서는 다시 빌드하지 않는다.
+       Configuration/Platform 등 나머지 전역 속성은 그대로 넘겨야 솔루션 빌드와 같은 인스턴스로 취급돼 중복 빌드되지 않는다. -->
+  <Target Name="BuildWidgetPackages"
+          BeforeTargets="ResolveAssemblyReferences"
+          Condition="!$(MSBuildProjectName.EndsWith('_wpftmp'))">
+    <!-- 프로젝트 단독 publish/build 시엔 위젯 프로젝트가 restore 되지 않으므로, assets 파일이 없을 때만 restore.
+         (restore 는 별도 평가가 필요해서 고유 속성을 줘 Build 와 다른 인스턴스로 실행) -->
+    <MSBuild Projects="$(WidgetsBasicsProject)"
+             Targets="Restore"
+             Properties="_CorathingWidgetRestore=$([System.Guid]::NewGuid())"
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishDir;_IsPublishing"
+             Condition="!Exists('$(MSBuildThisFileDirectory)..\..\Widgets\Corathing.Widgets.Basics\obj\project.assets.json')" />
+    <MSBuild Projects="$(WidgetsBasicsProject)"
+             Targets="Build"
+             RemoveProperties="RuntimeIdentifier;SelfContained;PublishDir;_IsPublishing" />
+  </Target>
+
+  <Target Name="_CollectWidgetPackageFiles">
+    <ItemGroup>
+      <_WidgetPackageFiles Include="$(WidgetsBasicsOutDir)**\*"
+                           Exclude="$(WidgetsBasicsOutDir)*.deps.json;$(WidgetsBasicsOutDir)*.runtimeconfig.json" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="CopyWidgetPackages" AfterTargets="Build" DependsOnTargets="_CollectWidgetPackageFiles">
+    <Copy SourceFiles="@(_WidgetPackageFiles)"
+          DestinationFiles="@(_WidgetPackageFiles->'$(OutDir)%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="PublishWidgetPackages" AfterTargets="Publish" DependsOnTargets="_CollectWidgetPackageFiles">
+    <Copy SourceFiles="@(_WidgetPackageFiles)"
+          DestinationFiles="@(_WidgetPackageFiles->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
   </Target>
 
   <ItemGroup>
     <Reference Include="Corathing.Widgets.Basics">
-      <HintPath>..\..\Widgets\Corathing.Widgets.Basics\bin\$(Configuration)\net10.0-windows10.0.19041.0\Corathing.Widgets.Basics.dll</HintPath>
+      <HintPath>$(WidgetsBasicsOutDir)Corathing.Widgets.Basics.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
@@ -77,6 +126,10 @@
     </None>
     <None Update="appsettings.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <!-- 템플릿 갤러리의 기본 템플릿 (레이아웃 매니페스트 + template 블록). 백서 7장 -->
+    <None Update="Templates\*.yaml">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
 

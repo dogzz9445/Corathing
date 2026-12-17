@@ -50,20 +50,44 @@ public partial class DataSourceSelector<T> :
 
         Select(guid);
 
-        if (!string.IsNullOrEmpty(typeof(T).FullName))
+        // 변경 알림은 구체 타입 이름을 토큰으로 온다. T 가 기반 타입(LiveDataSourceContext 등)이면
+        // 등록된 하위 타입마다 따로 받는다.
+        var tokens = new HashSet<string>(StringComparer.Ordinal);
+        if (!typeof(T).IsAbstract && !string.IsNullOrEmpty(typeof(T).FullName))
+            tokens.Add(typeof(T).FullName!);
+        var packageService = _services.GetService<IPackageService>();
+        if (packageService != null)
+        {
+            foreach (var info in packageService.GetAvailableDataSources())
+            {
+                if (info.DataSourceType != null && typeof(T).IsAssignableFrom(info.DataSourceType)
+                    && !string.IsNullOrEmpty(info.DataSourceType.FullName))
+                    tokens.Add(info.DataSourceType.FullName);
+            }
+        }
+        foreach (var token in tokens)
         {
             WeakReferenceMessenger.Default?.Register<DataSourceStateChangedMessage, string>(
                 this,
-                typeof(T).FullName,
+                token,
                 OnDataSourceStateChanged);
         }
     }
+
+    /// <summary>
+    /// <typeparamref name="T"/> 가 기반 타입일 때 설정 화면을 어느 구체 타입으로 열지. 기본은 선택된 것의 타입.
+    /// </summary>
+    protected virtual Type? GetSettingsDataSourceType()
+        => SelectedDataSourceContext?.GetType() ?? (typeof(T).IsAbstract ? null : typeof(T));
 
     [RelayCommand]
     public void OpenDataSourceSettings()
     {
         var navigationService = _services.GetRequiredService<INavigationDialogService>();
-        navigationService.NavigateDataSourceSettings(typeof(T), SelectedDataSourceContext).Wait();
+        var type = GetSettingsDataSourceType();
+        if (type == null)
+            return;
+        navigationService.NavigateDataSourceSettings(type, SelectedDataSourceContext).Wait();
     }
 
     private void OnDataSourceStateChanged(object recipient, DataSourceStateChangedMessage message)

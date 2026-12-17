@@ -8,5 +8,5 @@ namespace Corathing.Widgets.Basics.Widgets.WebQueries;
 
 public class WebQueryOption
 {
-    public List<string>? Urls;
+    public List<string>? Urls { get; set; }
 }

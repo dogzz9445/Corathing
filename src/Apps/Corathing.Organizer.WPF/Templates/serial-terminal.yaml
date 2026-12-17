@@ -1,0 +1,93 @@
+# Corathing 템플릿. 규칙: src/Shared/Corathing.Contracts.Utils/Manifests/LayoutTemplate.cs
+# 이 PC 의 첫 시리얼 포트를 연다 (없으면 포트 이름이 빈 채로 들어가므로 데이터소스 설정에서 고른다).
+# 장치 명령을 포인트로 만들려면 데이터소스 options.points 에 set/query/read 를 적는다 (백서 4장, D-25). 예:
+#   points:
+#     - id: led
+#       name: LED
+#       kind: Boolean
+#       set: "LED {value}"
+#       query: "LED?"
+#       read: "^LED=(\\d)$"
+apiVersion: corathing.layout/v1
+template:
+  id: serial-terminal
+  order: 50
+  category: Devices
+  name: Serial terminal
+  description: A terminal for an Arduino or any serial device — type commands, see replies, connect and disconnect with one switch.
+  translations:
+    ko:
+      name: 시리얼 터미널
+      category: 장치
+      description: 아두이노나 시리얼 장치용 터미널. 명령을 입력하고 응답을 보고, 스위치 하나로 연결을 켜고 끈다.
+      text:
+        Devices: 장치
+        Serial: 시리얼
+        Device: 장치
+        Terminal: 터미널
+        Connected: 연결
+        Last reply: 마지막 응답
+        Device Manager: 장치 관리자
+dataSources:
+  - key: device
+    type: SerialPort
+    title: Device
+    options:
+      portName: "${serial:first}"
+      baudRate: 9600
+      lineEnding: Lf
+projects:
+  - name: Devices
+    workflows:
+      - name: Serial
+        columns: 16
+        rows: 8
+        widgets:
+          - type: TextInput
+            title: Terminal
+            column: 0
+            row: 0
+            width: 9
+            height: 8
+            options:
+              dataSourceId: "@device"
+          - type: Toggle
+            column: 9
+            row: 0
+            width: 3
+            height: 2
+            options:
+              dataSourceId: "@device"
+              point: connected
+              label: Connected
+          - type: ValueTile
+            title: Last reply
+            column: 9
+            row: 2
+            width: 7
+            height: 2
+            options:
+              dataSourceId: "@device"
+              point: received
+              label: Last reply
+              showGraph: false
+          - type: Opener
+            title: Arduino IDE
+            column: 12
+            row: 0
+            width: 2
+            height: 2
+            requires: [app:arduino]
+            options:
+              openerType: Files
+              files: ["${app:arduino}"]
+          - type: Opener
+            title: Device Manager
+            column: 14
+            row: 0
+            width: 2
+            height: 2
+            requires: [app:devicemanager]
+            options:
+              openerType: Files
+              files: ["${app:devicemanager}"]

@@ -1,0 +1,245 @@
+# Corathing 템플릿. 규칙: src/Shared/Corathing.Contracts.Utils/Manifests/LayoutTemplate.cs
+# 방송 제어판. OBS 28 이상의 내장 WebSocket 서버(도구 > WebSocket 서버 설정)를 켜면 바로 붙는다.
+# 비밀번호를 쓰면 데이터소스 설정의 Password 에 넣는다. 장면 버튼의 arguments.value 는 OBS 장면 이름과 같아야 하고,
+# audioInputs 의 input 은 OBS 오디오 입력(소스) 이름과 같아야 한다 (OBS 를 한국어로 쓰면 기본 이름이 다를 수 있음).
+apiVersion: corathing.layout/v1
+template:
+  id: streaming
+  order: 60
+  category: Broadcast
+  name: Streaming
+  description: Go live, record, mute the mic and switch scenes in OBS, with a pre-stream checklist and PC load. Turn on the WebSocket server in OBS (Tools menu).
+  translations:
+    ko:
+      name: 방송
+      category: 방송
+      description: OBS 의 방송 시작, 녹화, 마이크 음소거, 장면 전환을 한 화면에서. 방송 전 점검 목록과 PC 부하도 함께. OBS 의 도구 메뉴에서 WebSocket 서버를 켜세요.
+      text:
+        Broadcast: 방송
+        Live: 라이브
+        Checklist: 점검 목록
+        This PC: 이 PC
+        On air: 방송 중
+        Recording: 녹화
+        Mic muted: 마이크 음소거
+        Desktop muted: 데스크톱 소리 음소거
+        Stream time: 방송 시간
+        Record time: 녹화 시간
+        Scene: 장면
+        Starting soon: 곧 시작
+        Main: 메인
+        Be right back: 잠시 자리 비움
+        Ending: 마무리
+        OBS connected: OBS 연결
+        Read OBS again: OBS 다시 읽기
+        Break: 쉬는 시간
+        Notes: 메모
+        Check the mic level: 마이크 소리 크기 확인
+        Set the stream title: 방송 제목 정하기
+        Close apps you do not need: 필요 없는 프로그램 닫기
+        Test the scenes: 장면 미리 돌려보기
+dataSources:
+  - key: obs
+    type: Obs
+    title: OBS
+    options:
+      host: 127.0.0.1
+      port: 4455
+      audioInputs:
+        - id: mic
+          input: Mic/Aux
+        - id: desktop
+          input: Desktop Audio
+  - key: checklist
+    type: ToDo
+    title: Checklist
+    options:
+      toDos:
+        - job: Check the mic level
+        - job: Set the stream title
+        - job: Close apps you do not need
+        - job: Test the scenes
+  - key: pc
+    type: SystemMetrics
+    title: This PC
+projects:
+  - name: Broadcast
+    workflows:
+      - name: Live
+        columns: 16
+        rows: 8
+        widgets:
+          - type: Toggle
+            column: 0
+            row: 0
+            width: 3
+            height: 2
+            options:
+              dataSourceId: "@obs"
+              point: streaming
+              label: On air
+          - type: Toggle
+            column: 3
+            row: 0
+            width: 3
+            height: 2
+            options:
+              dataSourceId: "@obs"
+              point: recording
+              label: Recording
+          - type: Toggle
+            column: 6
+            row: 0
+            width: 3
+            height: 2
+            options:
+              dataSourceId: "@obs"
+              point: mic
+              label: Mic muted
+          - type: ValueTile
+            title: Stream time
+            column: 9
+            row: 0
+            width: 3
+            height: 2
+            options:
+              dataSourceId: "@obs"
+              point: streamTime
+              label: Stream time
+              showGraph: false
+          - type: ValueTile
+            title: Scene
+            column: 12
+            row: 0
+            width: 4
+            height: 2
+            options:
+              dataSourceId: "@obs"
+              point: scene
+              label: Scene
+              showGraph: false
+          - type: ActionButton
+            column: 0
+            row: 2
+            width: 3
+            height: 1
+            options:
+              dataSourceId: "@obs"
+              action: set
+              label: Starting soon
+              arguments:
+                point: scene
+                value: Starting soon
+          - type: ActionButton
+            column: 3
+            row: 2
+            width: 3
+            height: 1
+            options:
+              dataSourceId: "@obs"
+              action: set
+              label: Main
+              arguments:
+                point: scene
+                value: Main
+          - type: ActionButton
+            column: 6
+            row: 2
+            width: 3
+            height: 1
+            options:
+              dataSourceId: "@obs"
+              action: set
+              label: Be right back
+              arguments:
+                point: scene
+                value: Be right back
+          - type: ActionButton
+            column: 9
+            row: 2
+            width: 3
+            height: 1
+            options:
+              dataSourceId: "@obs"
+              action: set
+              label: Ending
+              arguments:
+                point: scene
+                value: Ending
+          - type: ValueTile
+            title: Record time
+            column: 12
+            row: 2
+            width: 4
+            height: 2
+            options:
+              dataSourceId: "@obs"
+              point: recordTime
+              label: Record time
+              showGraph: false
+          - type: Toggle
+            column: 0
+            row: 3
+            width: 3
+            height: 2
+            options:
+              dataSourceId: "@obs"
+              point: desktop
+              label: Desktop muted
+          - type: ToDoList
+            title: Checklist
+            column: 3
+            row: 3
+            width: 4
+            height: 5
+            options:
+              toDoDataSourceId: "@checklist"
+          - type: SystemMonitor
+            title: This PC
+            column: 7
+            row: 3
+            width: 5
+            height: 3
+            options:
+              showNetwork: true
+              systemMetricsDataSourceId: "@pc"
+          - type: Note
+            title: Notes
+            column: 12
+            row: 4
+            width: 4
+            height: 4
+          - type: Toggle
+            column: 0
+            row: 5
+            width: 3
+            height: 2
+            options:
+              dataSourceId: "@obs"
+              point: connected
+              label: OBS connected
+          - type: ActionButton
+            column: 0
+            row: 7
+            width: 3
+            height: 1
+            options:
+              dataSourceId: "@obs"
+              action: refresh
+              label: Read OBS again
+          - type: Timer
+            title: Break
+            column: 7
+            row: 6
+            width: 3
+            height: 2
+          - type: Opener
+            title: OBS Studio
+            column: 10
+            row: 6
+            width: 2
+            height: 2
+            requires: [app:obs]
+            options:
+              openerType: Files
+              files: ["${app:obs}"]

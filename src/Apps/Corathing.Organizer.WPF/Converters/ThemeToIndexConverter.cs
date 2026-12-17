@@ -14,33 +14,22 @@ namespace Corathing.Organizer.WPF.Converters;
 [ValueConversion(typeof(ApplicationTheme), typeof(int))]
 public sealed class ThemeToIndexConverter : IValueConverter
 {
+    // ComboBox 순서: 0 = Light, 1 = Dark, 2 = Neon
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        if (value is ApplicationTheme.Dark)
+        => value switch
         {
-            return 1;
-        }
-
-        if (value is ApplicationTheme.HighContrast)
-        {
-            return 2;
-        }
-
-        return 0;
-    }
+            ApplicationTheme.Light => 0,
+            ApplicationTheme.Dark => 1,
+            ApplicationTheme.Neon => 2,
+            _ => -1,
+        };
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        if (value is 1)
+        => value switch
         {
-            return ApplicationTheme.Dark;
-        }
-
-        if (value is 2)
-        {
-            return ApplicationTheme.HighContrast;
-        }
-
-        return ApplicationTheme.Light;
-    }
+            0 => ApplicationTheme.Light,
+            1 => ApplicationTheme.Dark,
+            2 => ApplicationTheme.Neon,
+            _ => System.Windows.Data.Binding.DoNothing,
+        };
 }

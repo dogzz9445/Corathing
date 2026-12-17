@@ -9,12 +9,6 @@
   </PropertyGroup>
 
 	<ItemGroup>
-		<Content Include="Assets\Monaco\**">
-			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</Content>
-	</ItemGroup>
-
-	<ItemGroup>
 	  <Compile Remove="DataSources\DotNetCodes\**" />
 	  <Compile Remove="LogicNodes\**" />
 	  <EmbeddedResource Remove="DataSources\DotNetCodes\**" />
@@ -37,14 +31,15 @@
 
 	<ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.3.0" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.6" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3912.50" />
+    <!-- 런타임 구현은 앱(호스트)이 함께 참조해서 제공한다. 백서 D-24 -->
+    <PackageReference Include="System.IO.Ports" Version="10.0.16" />
   </ItemGroup>
 
   <ProjectExtensions><VisualStudio><UserProperties /></VisualStudio></ProjectExtensions>
 
 	<ItemGroup>
-		<Folder Include="Assets\Monaco\" />
 		<Folder Include="DataSources\DotNetEnvironments\CompilerPlatforms\" />
 		<Folder Include="DataSources\PythonCodes\" />
 	</ItemGroup>

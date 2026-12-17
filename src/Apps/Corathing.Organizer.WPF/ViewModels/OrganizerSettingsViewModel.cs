@@ -92,12 +92,34 @@ public partial class OrganizerSettingsViewModel : ObservableRecipient
 
     partial void OnCurrentApplicationThemeChanged(ApplicationTheme oldValue, ApplicationTheme newValue)
     {
+        if (newValue == ApplicationTheme.Unknown)
+            return;
+
         _themeService.Apply(newValue);
+
+        // 선택한 테마를 저장해야 다음 실행에도 유지된다.
+        var preferences = _appStateService.GetAppPreferenceState();
+        if (preferences.Theme != newValue || preferences.UseSystemTheme)
+        {
+            preferences.Theme = newValue;
+            preferences.UseSystemTheme = false;
+            _appStateService.Flush();
+        }
     }
 
     partial void OnCurrentApplicationLanguageChanged(ApplicationLanguage oldValue, ApplicationLanguage newValue)
     {
+        if (newValue == ApplicationLanguage.Unknown)
+            return;
+
         _localizationService.Apply(newValue);
+
+        var preferences = _appStateService.GetAppPreferenceState();
+        if (preferences.Language != newValue)
+        {
+            preferences.Language = newValue;
+            _appStateService.Flush();
+        }
     }
 
     async partial void OnUseGlobalConfigurationChanged(bool? oldValue, bool? newValue)

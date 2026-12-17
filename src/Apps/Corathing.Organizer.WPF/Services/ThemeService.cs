@@ -23,6 +23,16 @@ public class ThemeInfo
     public string? Namespace { get; set; }
     public string? LightUri { get; set; }
     public string? DarkUri { get; set; }
+    public string? NeonUri { get; set; }
+
+    public string? GetUri(ApplicationTheme theme)
+        => theme switch
+        {
+            ApplicationTheme.Light => LightUri,
+            ApplicationTheme.Dark => DarkUri,
+            ApplicationTheme.Neon => NeonUri ?? DarkUri,
+            _ => null
+        };
 }
 
 public partial class ThemeService : ObservableRecipient, IThemeService
@@ -34,6 +44,14 @@ public partial class ThemeService : ObservableRecipient, IThemeService
     private SystemTheme _cachedSystemTheme = SystemTheme.Unknown;
     public List<ThemeInfo> ThemeInfos = new List<ThemeInfo>();
     private readonly List<Action> _refreshProvideThemeActions = new List<Action>();
+    private readonly Dictionary<ApplicationTheme, List<string>> _overlayUris = new();
+    private readonly List<ResourceDictionary> _appliedOverlays = new();
+
+    /// <summary>
+    /// Neon 테마의 기본 강조색 (cyan)
+    /// </summary>
+    public static readonly Color NeonAccentColor = Color.FromArgb(0xff, 0x00, 0xE5, 0xFF);
+    private static readonly Color DefaultAccentColor = Color.FromArgb(0xff, 0x00, 0x78, 0xd4);
 
     /// <summary>
     /// Gets the Windows glass color.
@@ -82,6 +100,7 @@ public partial class ThemeService : ObservableRecipient, IThemeService
             ApplicationTheme.Light => Wpf.Ui.Appearance.ApplicationTheme.Light,
             ApplicationTheme.HighContrast => Wpf.Ui.Appearance.ApplicationTheme.HighContrast,
             ApplicationTheme.Scifi => Wpf.Ui.Appearance.ApplicationTheme.Dark,
+            ApplicationTheme.Neon => Wpf.Ui.Appearance.ApplicationTheme.Dark,
             _ => Wpf.Ui.Appearance.ApplicationTheme.Unknown
         };
 
@@ -97,7 +116,7 @@ public partial class ThemeService : ObservableRecipient, IThemeService
         };
 
 
-    public void Register(string stringNamespace, string lightUri, string darkUri)
+    public void Register(string stringNamespace, string lightUri, string darkUri, string? neonUri = null)
     {
         if (stringNamespace == null)
             return;
@@ -109,8 +128,49 @@ public partial class ThemeService : ObservableRecipient, IThemeService
         {
             Namespace = stringNamespace,
             LightUri = lightUri,
-            DarkUri = darkUri
+            DarkUri = darkUri,
+            NeonUri = neonUri,
         });
+    }
+
+    public void RegisterOverlay(ApplicationTheme theme, string overlayUri)
+    {
+        if (string.IsNullOrEmpty(overlayUri))
+            return;
+
+        if (!_overlayUris.TryGetValue(theme, out var uris))
+        {
+            uris = new List<string>();
+            _overlayUris[theme] = uris;
+        }
+        if (!uris.Contains(overlayUri))
+            uris.Add(overlayUri);
+    }
+
+    /// <summary>
+    /// 현재 테마의 overlay 를 가장 마지막에 병합한다.
+    /// 마지막에 병합된 사전이 우선하므로 WPF-UI / MahApps / MaterialDesign 의 키를 덮어쓸 수 있다.
+    /// </summary>
+    private void RemoveOverlays(Collection<ResourceDictionary> applicationDictionaries)
+    {
+        foreach (var applied in _appliedOverlays)
+        {
+            applicationDictionaries.Remove(applied);
+        }
+        _appliedOverlays.Clear();
+    }
+
+    private void AddOverlays(Collection<ResourceDictionary> applicationDictionaries, ApplicationTheme applicationTheme)
+    {
+        if (!_overlayUris.TryGetValue(applicationTheme, out var uris))
+            return;
+
+        foreach (var uri in uris)
+        {
+            var overlay = new ResourceDictionary() { Source = new Uri(uri, UriKind.Absolute) };
+            applicationDictionaries.Add(overlay);
+            _appliedOverlays.Add(overlay);
+        }
     }
 
     /// <summary>
@@ -125,11 +185,15 @@ public partial class ThemeService : ObservableRecipient, IThemeService
         bool updateAccent = true
     )
     {
+        // Neon 은 단색 배경 위에서 발광 효과가 살아나므로 Mica/Acrylic 대신 backdrop 을 끈다.
+        if (applicationTheme == ApplicationTheme.Neon)
+            backgroundEffect = WindowBackdropType.None;
+
         Wpf.Ui.Appearance.ApplicationThemeManager.Apply(Convert(applicationTheme), Convert(backgroundEffect), updateAccent);
         if (updateAccent)
         {
             Wpf.Ui.Appearance.ApplicationAccentColorManager.Apply(
-                Color.FromArgb(0xff, 0x00, 0x78, 0xd4),
+                applicationTheme == ApplicationTheme.Neon ? NeonAccentColor : DefaultAccentColor,
                 Convert(applicationTheme)
                 );
         }
@@ -140,20 +204,12 @@ public partial class ThemeService : ObservableRecipient, IThemeService
         var appDictionaries = App.Current.Resources;
         Collection<ResourceDictionary> applicationDictionaries = appDictionaries.MergedDictionaries;
 
+        // overlay 도 "<namespace>...theme" 패턴에 걸리므로 교체 루프 전에 먼저 빼 둔다.
+        RemoveOverlays(applicationDictionaries);
+
         foreach (var themeInfo in ThemeInfos)
         {
-            var newResourceUri = applicationTheme switch
-            {
-                ApplicationTheme.Dark => themeInfo.DarkUri,
-                ApplicationTheme.Light => themeInfo.LightUri,
-                _ => ""
-            };
-            var oldResourceUri = applicationTheme switch
-            {
-                ApplicationTheme.Dark => themeInfo.LightUri,
-                ApplicationTheme.Light => themeInfo.DarkUri,
-                _ => ""
-            };
+            var newResourceUri = themeInfo.GetUri(applicationTheme);
             if (applicationDictionaries.Count == 0 || string.IsNullOrEmpty(newResourceUri))
             {
                 continue;
@@ -203,6 +259,8 @@ public partial class ThemeService : ObservableRecipient, IThemeService
             if (!isSourced)
                 applicationDictionaries.Add(new ResourceDictionary() { Source = new Uri(newResourceUri, UriKind.Absolute) });
         }
+
+        AddOverlays(applicationDictionaries, applicationTheme);
 
         UpdateSystemThemeCache();
 

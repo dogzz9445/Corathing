@@ -99,4 +99,13 @@
     <Color x:Key="ControlFillAccentColorDarkThemeTeritary">#004da2</Color>
     <Color x:Key="ControlFillAccentColorDarkThemeTransparent">#0F004da2</Color>
 
+    <!-- ================================================================ -->
+    <!-- Widget Host Effect (overridden by Neon.xaml for the glow)        -->
+    <!-- ================================================================ -->
+    <DropShadowEffect x:Key="WidgetHostEffect"
+                      BlurRadius="0"
+                      Opacity="0.2"
+                      ShadowDepth="1"
+                      Color="Black" />
+
 </ResourceDictionary>

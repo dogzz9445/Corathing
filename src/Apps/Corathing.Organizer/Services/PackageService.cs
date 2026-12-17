@@ -146,13 +146,13 @@ public class PackageService : IPackageService
     /// <summary>
     /// <inheritdoc/>
     /// </summary>
-    public DataSourceContext? CreateDataSourceContext(string? contextTypeFullName)
+    public DataSourceContext? CreateDataSourceContext(string? contextTypeFullName, DataSourceState? state = null)
     {
         if (string.IsNullOrEmpty(contextTypeFullName))
             return null;
         if (!_dataSourceGenerator.TryGetValue(contextTypeFullName, out var dataSourceGenerator))
             return null;
-        return dataSourceGenerator.CreateDataSource();
+        return dataSourceGenerator.CreateDataSource(state);
     }
 
     /// <summary>
@@ -294,12 +294,15 @@ public class PackageService : IPackageService
 
         // 어셈블리의 DataSource 들을 불러옴
         // Load Assembly DataSources
-        var dataSourceTypes = assembly.GetTypes().Where(t => typeof(DataSourceContext).IsAssignableFrom(t));
+        // 추상 기반 클래스(LinkDataSourceContext<T> 등)와 등록 속성이 없는 타입은 데이터소스가 아니다.
+        var dataSourceTypes = assembly.GetTypes().Where(t => typeof(DataSourceContext).IsAssignableFrom(t) && IsConcrete(t));
 
         // Load Cora DataSources
         foreach (var dataSourceType in dataSourceTypes)
         {
             var info = LoadCoraDataSourceInfo(assembly, dataSourceType, packageInfo);
+            if (info.DataSourceType == null)
+                continue; // [EntryCoraDataSource] 가 없음
             var generator = LoadCoraDataSourceGenerator(assembly, info);
             ArgumentNullException.ThrowIfNull(generator);
 
@@ -313,12 +316,15 @@ public class PackageService : IPackageService
 
         // 어셈블리의 Widget 들을 불러옴
         // Load Assembly Widgets
-        var widgetTypes = assembly.GetTypes().Where(t => typeof(WidgetContext).IsAssignableFrom(t));
+        // 추상 기반 클래스(LiveWidgetContext 등)와 등록 속성이 없는 타입은 위젯이 아니다.
+        var widgetTypes = assembly.GetTypes().Where(t => typeof(WidgetContext).IsAssignableFrom(t) && IsConcrete(t));
 
         // Load Cora Widgets
         foreach (var widgetType in widgetTypes)
         {
             var info = LoadCoraWidgetInfo(assembly, widgetType, packageInfo);
+            if (info.WidgetContextType == null)
+                continue; // [EntryCoraWidget] 가 없음
             var generator = LoadCoraWidgetGenerator(assembly, info);
             ArgumentNullException.ThrowIfNull(generator);
 
@@ -470,6 +476,9 @@ public class PackageService : IPackageService
 
         return coraPackageGenerator;
     }
+
+    private static bool IsConcrete(Type type)
+        => type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false };
 
     private ICoraDataSourceInfo LoadCoraDataSourceInfo(Assembly? assembly, Type? dataSourceType, ICoraPackageInfo packageInfo)
     {
