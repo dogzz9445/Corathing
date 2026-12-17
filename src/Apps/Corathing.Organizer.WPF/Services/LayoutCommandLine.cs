@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -201,6 +201,14 @@ public sealed class LayoutCommandLine
             Console.Out.Flush();
             Console.Error.Flush();
         }
+    }
+
+    /// <summary>명령 실행 전(서비스 구성, 상태 읽기, 위젯 로드 …)에 난 예외를 표준 오류로 알린다. 종료 코드는 호출자가 정한다.</summary>
+    public static void ReportUnexpected(Exception exception)
+    {
+        AttachToParentConsole();
+        Console.Error.WriteLine($"error: {exception}");
+        Console.Error.Flush();
     }
 
     public static void ReportAppRunning()

@@ -77,6 +77,7 @@ jobs:
     # 업로드 뒤에 돌려서, 실행하며 생길 수 있는 파일이 아티팩트에 섞이지 않게 한다.
     - name: Validate bundled templates
       shell: pwsh
+      timeout-minutes: 15
       run: |
         $publish = '${{ github.workspace }}\publish'
         $exe = Join-Path $publish 'Corathing.Organizer.WPF.exe'
@@ -87,10 +88,18 @@ jobs:
           $out = Join-Path $env:RUNNER_TEMP "$($template.BaseName).out.txt"
           $err = Join-Path $env:RUNNER_TEMP "$($template.BaseName).err.txt"
           $process = Start-Process -FilePath $exe -ArgumentList @('--validate-layout', "`"$($template.FullName)`"") `
-            -WorkingDirectory $publish -Wait -PassThru -NoNewWindow `
+            -WorkingDirectory $publish -PassThru -NoNewWindow `
             -RedirectStandardOutput $out -RedirectStandardError $err
-          Write-Host "== $($template.Name): exit $($process.ExitCode)"
-          Get-Content $out, $err | ForEach-Object { Write-Host $_ }
-          if ($process.ExitCode -ne 0) { $failed += $template.Name }
+          $null = $process.Handle  # ExitCode 를 읽으려면 핸들을 잡아 둬야 한다
+          # 앱이 창이나 메시지 상자를 띄우면 끝나지 않으므로 시간 제한을 둔다.
+          if (-not $process.WaitForExit(120000)) {
+            $process.Kill()
+            Write-Host "== $($template.Name): timed out"
+            $failed += $template.Name
+          } else {
+            Write-Host "== $($template.Name): exit $($process.ExitCode)"
+            if ($process.ExitCode -ne 0) { $failed += $template.Name }
+          }
+          Get-Content $out, $err -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_ }
         }
         if ($failed.Count -gt 0) { Write-Error "Template validation failed: $($failed -join ', ')"; exit 1 }

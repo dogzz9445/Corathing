@@ -55,17 +55,25 @@ public partial class App : Application
         // 바로가기/작업 스케줄러 등으로 다른 작업 디렉토리에서 실행돼도 같은 파일을 보도록 고정한다.
         Environment.CurrentDirectory = AppContext.BaseDirectory;
 
+        // AI/스크립트용 레이아웃 명령 (--export-layout 등). 창을 띄우지 않고 실행 후 종료한다.
+        var layoutCommand = LayoutCommandLine.Parse(e.Args);
+
         // 오류 발생 시 처리
         Application.Current.DispatcherUnhandledException += (sender, args) =>
         {
+            // 명령줄 모드에서는 메시지 상자를 띄우면 아무도 닫지 못해 프로세스가 끝나지 않는다 (CI, 스크립트).
+            if (layoutCommand.IsLayoutCommand)
+            {
+                args.Handled = true;
+                LayoutCommandLine.ReportUnexpected(args.Exception);
+                Shutdown(LayoutCommandLine.ExitUnexpected);
+                return;
+            }
             MessageBox.Show(args.Exception.Message, "Unhandled exception occured");
             // FIXME:
             // Logger 사용
             //Logger.LogError(args.Exception, "Unhandled exception occured");
         };
-
-        // AI/스크립트용 레이아웃 명령 (--export-layout 등). 창을 띄우지 않고 실행 후 종료한다.
-        var layoutCommand = LayoutCommandLine.Parse(e.Args);
         if (layoutCommand.IsLayoutCommand)
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -102,7 +110,8 @@ public partial class App : Application
         // Set the theme
         var theme = appStateService.GetAppPreferenceState().Theme ?? ApplicationTheme.Neon;
         var themeService = Services.GetService<IThemeService>();
-        if (themeService != null)
+        // 레이아웃 명령은 창이 없으므로 테마(창 배경 효과 포함)를 적용하지 않는다.
+        if (themeService != null && !layoutCommand.IsLayoutCommand)
         {
             themeService.Register(
                 "MaterialDesignThemes.Wpf",
