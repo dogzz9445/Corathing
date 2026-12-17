@@ -1,3 +1,5 @@
+using Corathing.Contracts.Attributes;
+
 namespace Corathing.Widgets.Basics.DataSources.Obs;
 
 /// <summary>
@@ -32,8 +34,10 @@ public class ObsDataSourceOption
     public int Port { get; set; } = 4455;
 
     /// <summary>
-    /// WebSocket 서버 비밀번호. 인증을 끈 OBS 면 비워 둔다. 상태 파일에 평문으로 저장된다.
+    /// WebSocket 서버 비밀번호. 인증을 끈 OBS 면 비워 둔다.
+    /// 비밀 값이라 상태 파일에는 암호화해서 쓰고, 매니페스트로 내보낼 때는 빠진다 (<see cref="CoraSecretAttribute"/>).
     /// </summary>
+    [CoraSecret]
     public string? Password { get; set; }
 
     /// <summary>

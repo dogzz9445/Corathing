@@ -12,6 +12,7 @@ using Corathing.Contracts.Bases;
 using Corathing.Contracts.DataContexts;
 using Corathing.Contracts.Entries;
 using Corathing.Contracts.Services;
+using Corathing.Contracts.Utils.Secrets;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -41,6 +42,10 @@ public class CoraWidgetGenerator(IServiceProvider services)
                 Info.WidgetCustomSettingsType
             );
         }
+
+        // 상태 파일의 비밀 값은 감싼 채로 읽히므로 컨텍스트에 넘기기 전에 푼다 (백서 D-29).
+        if (state?.CustomSettings != null && services.GetService<ISecretService>() is { } secrets)
+            SecretOptions.Unprotect(state.CustomSettings, secrets);
 
         context.Initialize(services, state ?? CreateState());
 

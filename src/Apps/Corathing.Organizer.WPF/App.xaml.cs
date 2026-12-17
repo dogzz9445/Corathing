@@ -6,6 +6,7 @@ using System.IO.Packaging;
 using System.Windows;
 
 using Corathing.Contracts.Services;
+using Corathing.Contracts.Utils.Secrets;
 using Corathing.Dashboards.WPF.Services;
 using Corathing.Organizer.Services;
 using Corathing.Organizer.WPF.Controls;
@@ -230,7 +231,7 @@ public partial class App : Application
         serviceCollection.AddSingleton<INavigationDialogService, NavigationDialogService>();
         serviceCollection.AddSingleton<IPackageService, PackageService>();
         serviceCollection.AddSingleton<IResourceDictionaryService, ResourceDictionaryService>();
-        serviceCollection.AddSingleton<ISecretService, ModelVersionSecretService>();
+        serviceCollection.AddSingleton<ISecretService, DpapiSecretService>();
         serviceCollection.AddSingleton<IStorageService, StorageService>();
         serviceCollection.AddSingleton<IThemeService, ThemeService>();
         serviceCollection.AddSingleton<LayoutTemplateService>();
