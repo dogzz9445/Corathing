@@ -174,8 +174,18 @@ public partial class OrganizerSettingsViewModel : ObservableRecipient
         navigationDialogService.GoBack();
     }
 
+    /// <summary>
+    /// 릴리스 버전(예: "0.1.0"). 태그에서 온 Version 이 InformationalVersion 에 들어 있다. 끝에 붙는 "+커밋" 은 뗀다.
+    /// </summary>
     private static string GetAssemblyVersion()
     {
-        return Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? string.Empty;
+        var assembly = Assembly.GetExecutingAssembly();
+        var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (!string.IsNullOrEmpty(informational))
+        {
+            var plus = informational.IndexOf('+');
+            return plus >= 0 ? informational[..plus] : informational;
+        }
+        return assembly.GetName().Version?.ToString() ?? string.Empty;
     }
 }

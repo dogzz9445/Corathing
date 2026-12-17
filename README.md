@@ -87,7 +87,6 @@ Corathing/
 ├─ .github/workflows/  CI/CD (ci.yml, cd.yml)
 ├─ Corathing.sln
 ├─ Directory.Build.props
-├─ version.json        Nerdbank.GitVersioning
 ├─ CLAUDE.md           AI 에이전트용 프로젝트 가이드
 └─ README.md
 ```

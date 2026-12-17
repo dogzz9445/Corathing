@@ -4,6 +4,7 @@ using System.Text.Json.Schema;
 
 using Corathing.Contracts.Entries;
 using Corathing.Contracts.Services;
+using Corathing.Contracts.Utils.Secrets;
 
 namespace Corathing.Contracts.Utils.Manifests;
 
@@ -146,9 +147,24 @@ public static class WidgetCatalog
                 if (properties.ContainsKey(name))
                     properties[name] = DataSourceReferenceSchema();
             }
+
+            // 비밀 값: 매니페스트에 적어 넣을 수는 있지만 내보내기에는 나오지 않는다 (백서 D-29).
+            foreach (var property in SecretOptions.SecretProperties(settingsType))
+            {
+                var name = SecretOptions.JsonName(property, LayoutManifestConverter.JsonOptions);
+                if (properties[name] is JsonObject secret)
+                {
+                    secret["writeOnly"] = true;
+                    secret["description"] = SecretDescription;
+                }
+            }
         }
         return schema;
     }
+
+    internal const string SecretDescription =
+        "Secret (token or password). Stored encrypted for the current Windows user and never exported. " +
+        "Write it only when the user gives it; when re-importing an exported layout, leave it out to keep the saved value.";
 
     internal static JsonObject DataSourceReferenceSchema() => new()
     {

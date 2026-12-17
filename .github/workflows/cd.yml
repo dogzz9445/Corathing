@@ -1,8 +1,9 @@
 name: Wpf Continuous Delivery
 
 # 버전 태그 푸시 시 self-contained 릴리스 빌드를 만들어 GitHub Release 에 올린다.
-#   git tag v1.1.0
-#   git push origin v1.1.0
+#   git tag v0.1.0
+#   git push origin v0.1.0
+# 앱 버전은 태그에서 정한다 (v0.1.0 → 0.1.0). 로컬·CI 빌드는 Directory.Build.props 의 VersionPrefix 를 쓴다.
 on:
   push:
     tags:
@@ -11,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '릴리스를 만들 기존 태그 (예: v1.1.0)'
+        description: '릴리스를 만들 기존 태그 (예: v0.1.0)'
         required: true
 
 permissions:
@@ -43,8 +44,19 @@ jobs:
     - name: Restore
       run: dotnet restore ${{ env.Solution_Path }}
 
+    # 태그를 앱 버전으로. 형식이 틀린 태그(예: v1.0-beta)로는 릴리스를 만들지 않는다.
+    - name: Version from tag
+      id: version
+      shell: pwsh
+      run: |
+        $version = '${{ env.Release_Tag }}' -replace '^v', ''
+        if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
+          Write-Error "Tag '${{ env.Release_Tag }}' is not a version like v0.1.0 or v0.1.0-beta.1"; exit 1
+        }
+        "version=$version" >> $env:GITHUB_OUTPUT
+
     - name: Publish WPF app (self-contained, win-x64)
-      run: dotnet publish ${{ env.Wpf_Project_Path }} --configuration Release --runtime win-x64 --self-contained true --output publish
+      run: dotnet publish ${{ env.Wpf_Project_Path }} --configuration Release --runtime win-x64 --self-contained true --output publish -p:Version=${{ steps.version.outputs.version }}
 
     - name: Verify widget plugin is in publish output
       shell: pwsh
