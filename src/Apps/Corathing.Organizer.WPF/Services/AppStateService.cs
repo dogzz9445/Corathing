@@ -16,6 +16,7 @@ using Corathing.Contracts.Configurations;
 using Corathing.Contracts.Services;
 using Corathing.Contracts.Utils.Exetensions;
 using Corathing.Contracts.Utils.Factories;
+using Corathing.Contracts.Utils.Secrets;
 using Corathing.Organizer.WPF.Models;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -668,11 +669,32 @@ public class AppStateService : IAppStateService
 
         rootNode["Preferences"].ReplaceWith(_cachedAppPreferenceState);
         rootNode["Packages"].ReplaceWith(_cachedAppPackageState);
-        rootNode["Dashboards"].ReplaceWith(_cachedAppDashboardState);
+        // ReplaceWith(객체) 는 JsonObject 가 아니라 객체를 감싼 JsonValue 를 넣어서 안을 고칠 수 없다.
+        // 같은 옵션으로 JsonObject 로 바꿔 넣은 뒤 비밀 값을 감싼다. 결과 JSON 은 전과 같다.
+        var dashboards = JsonSerializer.SerializeToNode(_cachedAppDashboardState, _serializerOptions);
+        ProtectSecrets(dashboards);
+        rootNode["Dashboards"] = dashboards;
 
         fileStream.SetLength(0);
         fileStream.Seek(0, SeekOrigin.Begin);
         await fileStream.WriteAsync(Encoding.UTF8.GetBytes(rootNode.ToJsonString(_serializerOptions)));
+    }
+
+    /// <summary>
+    /// 옵션의 비밀 값(토큰·비밀번호)을 파일에 쓰기 전에 감싼다. 메모리의 상태는 평문 그대로 (백서 D-29).
+    /// </summary>
+    private void ProtectSecrets(JsonNode? dashboards)
+    {
+        var secrets = _services.GetService<ISecretService>();
+        var packageService = _services.GetService<IPackageService>();
+        if (secrets == null || packageService == null)
+            return;
+
+        SecretOptions.ProtectDashboard(
+            dashboards,
+            packageService.GetDataSourceCustomSettingsType,
+            packageService.GetWidgetCustomSettingsType,
+            secrets);
     }
 
     private async Task UpdateInternal(AppDashboardState appState)

@@ -1,3 +1,4 @@
+using Corathing.Contracts.Attributes;
 using Corathing.Widgets.Basics.DataSources.Links;
 
 namespace Corathing.Widgets.Basics.DataSources.HttpDevices;
@@ -15,8 +16,10 @@ public class HttpDeviceDataSourceOption
 
     /// <summary>
     /// 모든 요청에 붙일 헤더. 예: Authorization: "Bearer …" (Home Assistant 장기 토큰).
-    /// 상태 파일에 평문으로 저장된다.
+    /// 토큰이 들어가므로 값 전체를 비밀 값으로 다룬다: 상태 파일에는 암호화해서 쓰고,
+    /// 매니페스트로 내보낼 때는 헤더 전체가 빠진다 (<see cref="CoraSecretAttribute"/>).
     /// </summary>
+    [CoraSecret]
     public Dictionary<string, string>? Headers { get; set; }
 
     /// <summary>

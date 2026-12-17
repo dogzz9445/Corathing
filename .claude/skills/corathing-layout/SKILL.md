@@ -74,7 +74,9 @@ Piping through `Out-String` makes PowerShell wait for the GUI-subsystem exe and 
      response body. `{value}` is URL-encoded in the path and JSON-escaped in a JSON body. Points: `online`, `status`,
      `response` + device points; actions: `send` (a request line), `set`, `toggle`, `refresh`.
      Example: `{ id: power, kind: Boolean, set: "/cm?cmnd=Power%20{value}", query: "/cm?cmnd=State", read: '"POWER\d?":"(ON|OFF)"', onText: "ON", offText: "OFF" }`.
-     Put tokens in `headers` only when the user gives one (they are stored as plain text).
+     Put tokens in `headers` only when the user gives one. `headers` and the OBS `password` are secrets: the app stores
+     them encrypted and `--export-layout` leaves them out. When you change an exported layout and import it again,
+     leave them out too and the saved values are kept (same data source `id`).
    - An `Obs` data source (`host`, `port` 4455, `password`, `audioInputs: [{ id: mic, input: "Mic/Aux" }]`) controls OBS Studio
      through obs-websocket 5. Writable points: `scene` (scene name), `streaming`, `recording`, `connected` and each audio
      input id (true = muted); read-only: `scenes`, `streamTime`, `recordTime`, `status`. Switch scenes with an

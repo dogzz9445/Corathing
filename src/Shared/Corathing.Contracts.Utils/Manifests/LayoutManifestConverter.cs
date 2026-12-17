@@ -9,6 +9,7 @@ using Corathing.Contracts.Attributes;
 using Corathing.Contracts.Bases;
 using Corathing.Contracts.Configurations;
 using Corathing.Contracts.Entries;
+using Corathing.Contracts.Utils.Secrets;
 
 namespace Corathing.Contracts.Utils.Manifests;
 
@@ -76,6 +77,19 @@ public sealed class LayoutImportResult
 
         dashboard.DataSources ??= new List<DataSourceState>();
         var declaredIds = DataSources.Select(d => d.Id).ToHashSet();
+        // 내보낸 매니페스트에는 비밀 값이 없다. 같은 데이터소스를 다시 가져올 때 매니페스트에 없는 비밀 값은 기존 것을 쓴다.
+        var previous = dashboard.DataSources
+            .Where(d => d != null && declaredIds.Contains(d.Id))
+            .GroupBy(d => d.Id)
+            .ToDictionary(g => g.Key, g => g.Last());
+        foreach (var dataSource in DataSources)
+        {
+            if (previous.TryGetValue(dataSource.Id, out var old)
+                && old.CoreSettings?.TypeName == dataSource.CoreSettings?.TypeName)
+            {
+                SecretOptions.CarryOver(old.CustomSettigns, dataSource.CustomSettigns);
+            }
+        }
         dashboard.DataSources.RemoveAll(d => d != null && declaredIds.Contains(d.Id));
         dashboard.DataSources.AddRange(DataSources);
 
@@ -692,7 +706,10 @@ public sealed class LayoutManifestConverter
         if (typed == null)
             return null;
 
-        return JsonSerializer.SerializeToNode(typed, typed.GetType(), JsonOptions) as JsonObject;
+        var json = JsonSerializer.SerializeToNode(typed, typed.GetType(), JsonOptions) as JsonObject;
+        // 토큰·비밀번호는 내보내지 않는다. 다시 가져오면(Merge) 기존 값을 이어 쓴다 (백서 D-29).
+        SecretOptions.Remove(json, typed.GetType(), JsonOptions);
+        return json;
     }
 
     #endregion

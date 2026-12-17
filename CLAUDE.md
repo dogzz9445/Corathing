@@ -123,7 +123,7 @@ Organizer (Package/DataSource 서비스) → Organizer.WPF (DI, 뷰, 뷰모델)
 | `IDialogService` | Organizer.WPF/Services/DialogService.cs | Snackbar 알림 |
 | `INavigationDialogService` | Organizer.WPF/Services/NavigationDialogService.cs | 설정 화면용 breadcrumb 모달 |
 | `IAuthService` | Organizer.WPF/Services/AuthService.cs | JWT (Supabase stub) |
-| `ISecretService` | Organizer.WPF/Services/ModelVersionSecretService.cs | 민감 설정 저장 stub |
+| `ISecretService` | Contracts.Utils/Secrets/DpapiSecretService.cs | 옵션의 비밀 값(`[CoraSecret]`)을 상태 파일에 쓸 때 Windows DPAPI(현재 사용자)로 감싼다. 감싸고 푸는 위치와 내보내기 처리는 `SecretOptions` (백서 D-29) |
 
 ### Server / Identity / Database (미완성)
 
@@ -171,4 +171,4 @@ Organizer (Package/DataSource 서비스) → Organizer.WPF (DI, 뷰, 뷰모델)
 - 구조와 설계 결정: [docs/whitepaper.md](docs/whitepaper.md) (백서)
 - 할 일·아이디어·발견한 문제: [docs/backlog.md](docs/backlog.md)
 - 기여 가이드: [CONTRIBUTE.md](CONTRIBUTE.md)
-- 버전: [version.json](version.json) (Nerdbank.GitVersioning, 현재 `1.1`)
+- 버전: [Directory.Build.props](Directory.Build.props) 의 `VersionPrefix` (현재 `0.1.0`). 릴리스는 CD 가 태그(`v0.1.0`)로 덮어쓴다 (백서 D-30)
