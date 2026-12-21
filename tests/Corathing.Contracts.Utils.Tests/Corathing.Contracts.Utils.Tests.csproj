@@ -35,6 +35,8 @@
     <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Sockets\SocketDataSourceContext.cs" Link="Linked\SocketDataSourceContext.cs" />
     <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\HttpDevices\*.cs" LinkBase="Linked\HttpDevices" />
     <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\Obs\*.cs" LinkBase="Linked\Obs" />
+    <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\DataSources\NetworkProfiles\*.cs" LinkBase="Linked\NetworkProfiles" />
+    <Compile Include="..\..\src\Widgets\Corathing.Widgets.Basics\Widgets\ItemLists\ItemListOption.cs" Link="Linked\ItemListOption.cs" />
   </ItemGroup>
 
   <ItemGroup>

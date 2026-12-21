@@ -1,0 +1,210 @@
+<UserControl x:Class="Corathing.Widgets.Basics.Widgets.ItemLists.ItemListWidget"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:local="clr-namespace:Corathing.Widgets.Basics.Widgets.ItemLists"
+             xmlns:converters="clr-namespace:Corathing.UI.WPF.Converters;assembly=Corathing.UI.WPF"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=local:ItemListWidgetContext}"
+             d:DesignHeight="200" d:DesignWidth="240">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <converters:InvertBoolNullToVisibilityConverter x:Key="InvertBoolToVisibility" />
+    </UserControl.Resources>
+
+    <Grid Margin="6 2 6 4">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 위: 추가 버튼 -->
+        <StackPanel Grid.Row="0"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Visibility="{Binding IsEditing, Converter={StaticResource InvertBoolToVisibility}}">
+            <ui:Button Style="{StaticResource IconButton24}"
+                       Icon="{ui:SymbolIcon Add24}"
+                       ToolTip="Add"
+                       Command="{Binding StartAddCommand}"
+                       Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibility}}" />
+        </StackPanel>
+
+        <!-- 목록 -->
+        <Grid Grid.Row="1" Visibility="{Binding IsEditing, Converter={StaticResource InvertBoolToVisibility}}">
+            <TextBlock Text="{Binding EmptyText}"
+                       Opacity="0.6"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Items}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type local:ItemRowContext}">
+                            <Border Margin="0 2"
+                                    Padding="6 4"
+                                    CornerRadius="4"
+                                    Background="{DynamicResource ControlFillColorDefaultBrush}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- 적용 중 표시 -->
+                                    <Ellipse Grid.Column="0"
+                                             Width="8" Height="8"
+                                             Margin="0 0 6 0"
+                                             VerticalAlignment="Center"
+                                             ToolTip="Active">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{DynamicResource TextFillColorDisabledBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                        <Setter Property="Fill" Value="{DynamicResource SecondaryHueMidBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                        <TextBlock Text="{Binding Subtitle}"
+                                                   FontSize="10"
+                                                   Opacity="0.7"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Subtitle}"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    </StackPanel>
+
+                                    <!-- 실행 (누를 때만 적용: IP 변경 같은 동작이 실수로 돌지 않게) -->
+                                    <ui:Button Grid.Column="2"
+                                               Margin="6 0 0 0"
+                                               Padding="10 2"
+                                               Appearance="Primary"
+                                               Content="{Binding DataContext.RunText, RelativeSource={RelativeSource AncestorType=local:ItemListWidget}}"
+                                               Command="{Binding DataContext.RunItemCommand, RelativeSource={RelativeSource AncestorType=local:ItemListWidget}}"
+                                               CommandParameter="{Binding}" />
+
+                                    <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="4 0 0 0">
+                                        <ui:Button Style="{StaticResource IconButton24}"
+                                                   Icon="{ui:SymbolIcon Edit24}"
+                                                   ToolTip="Edit"
+                                                   Visibility="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=local:ItemListWidget}, Converter={StaticResource BoolToVisibility}}"
+                                                   Command="{Binding DataContext.StartEditCommand, RelativeSource={RelativeSource AncestorType=local:ItemListWidget}}"
+                                                   CommandParameter="{Binding}" />
+                                        <ui:Button Style="{StaticResource IconButton24}"
+                                                   Icon="{ui:SymbolIcon Copy24}"
+                                                   ToolTip="Duplicate"
+                                                   Visibility="{Binding DataContext.CanDuplicate, RelativeSource={RelativeSource AncestorType=local:ItemListWidget}, Converter={StaticResource BoolToVisibility}}"
+                                                   Command="{Binding DataContext.DuplicateItemCommand, RelativeSource={RelativeSource AncestorType=local:ItemListWidget}}"
+                                                   CommandParameter="{Binding}" />
+                                        <ui:Button Style="{StaticResource IconButton24}"
+                                                   Icon="{ui:SymbolIcon Board24}"
+                                                   ToolTip="Make a button widget for this item"
+                                                   Command="{Binding DataContext.MakeButtonCommand, RelativeSource={RelativeSource AncestorType=local:ItemListWidget}}"
+                                                   CommandParameter="{Binding}" />
+                                        <ui:Button Style="{StaticResource IconButton24}"
+                                                   Icon="{ui:SymbolIcon Delete24}"
+                                                   ToolTip="Remove"
+                                                   Visibility="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=local:ItemListWidget}, Converter={StaticResource BoolToVisibility}}"
+                                                   Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=local:ItemListWidget}}"
+                                                   CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- 편집 칸 -->
+        <DockPanel Grid.Row="0"
+                   Grid.RowSpan="2"
+                   Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock DockPanel.Dock="Top"
+                       Margin="0 0 0 4"
+                       Text="{Binding EditorTitle}"
+                       FontWeight="SemiBold"
+                       TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+            <StackPanel DockPanel.Dock="Bottom"
+                        Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Margin="0 4 0 0">
+                <ui:Button Appearance="Primary"
+                           Icon="{ui:SymbolIcon Checkmark24}"
+                           Content="Save"
+                           Command="{Binding SaveEditCommand}" />
+                <ui:Button Margin="6 0 0 0"
+                           Icon="{ui:SymbolIcon Dismiss24}"
+                           Content="Cancel"
+                           Command="{Binding CancelEditCommand}" />
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding EditorFields}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type local:ItemFieldEditContext}">
+                            <Grid Margin="0 2" ToolTip="{Binding Description}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="0.9*" />
+                                    <ColumnDefinition Width="1.4*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0"
+                                           Margin="0 0 6 0"
+                                           VerticalAlignment="Center"
+                                           FontSize="11"
+                                           Text="{Binding Label}"
+                                           TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBox Grid.Column="1"
+                                         Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                                         Visibility="{Binding IsBoolean, Converter={StaticResource InvertBoolToVisibility}}" />
+                                <CheckBox Grid.Column="1"
+                                          VerticalAlignment="Center"
+                                          IsChecked="{Binding IsChecked}"
+                                          Visibility="{Binding IsBoolean, Converter={StaticResource BoolToVisibility}}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+
+        <!-- 결과 -->
+        <TextBlock Grid.Row="2"
+                   Margin="0 2 0 0"
+                   Text="{Binding StatusText}"
+                   FontSize="10"
+                   TextWrapping="Wrap"
+                   MaxHeight="28"
+                   ToolTip="{Binding StatusText}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Foreground" Value="{DynamicResource SecondaryHueMidBrush}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding LastSucceeded}" Value="False">
+                            <Setter Property="Foreground" Value="#FF4D6A" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding StatusText}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+    </Grid>
+</UserControl>

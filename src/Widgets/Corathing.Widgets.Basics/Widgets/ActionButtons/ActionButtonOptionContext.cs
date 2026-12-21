@@ -16,6 +16,17 @@ public partial class ActionButtonOptionContext : CustomSettingsContext
 
     public ObservableCollection<LiveActionInfo> Actions { get; } = new();
 
+    /// <summary>
+    /// 데이터소스가 항목 목록(<see cref="ILiveItemSource"/>)을 내면 그 항목들.
+    /// </summary>
+    public ObservableCollection<LiveItem> Items { get; } = new();
+
+    /// <summary>
+    /// 액션 인자 <c>item</c>. 비우면 넣지 않는다.
+    /// </summary>
+    [ObservableProperty]
+    private string? _item;
+
     [ObservableProperty]
     private string? _action;
 
@@ -51,7 +62,7 @@ public partial class ActionButtonOptionContext : CustomSettingsContext
         option.DataSourceId = DataSourceSelector?.SelectedDataSourceContext?.DataSourceId;
         option.Action = string.IsNullOrWhiteSpace(Action) ? null : Action.Trim();
         option.Label = string.IsNullOrWhiteSpace(Label) ? null : Label.Trim();
-        option.Arguments = ParseArguments(ArgumentsText);
+        option.Arguments = WithItem(ParseArguments(ArgumentsText), Item);
         CustomSettings = option;
     }
 
@@ -63,9 +74,11 @@ public partial class ActionButtonOptionContext : CustomSettingsContext
         DataSourceSelector?.Select(actionButtonOption.DataSourceId);
         Action = actionButtonOption.Action;
         Label = actionButtonOption.Label;
-        ArgumentsText = actionButtonOption.Arguments == null
+        Item = actionButtonOption.Arguments?.GetValueOrDefault(LiveActions.ItemArgument);
+        var others = actionButtonOption.Arguments?.Where(p => p.Key != LiveActions.ItemArgument).ToList();
+        ArgumentsText = others == null || others.Count == 0
             ? null
-            : string.Join(Environment.NewLine, actionButtonOption.Arguments.Select(p => $"{p.Key}={p.Value}"));
+            : string.Join(Environment.NewLine, others.Select(p => $"{p.Key}={p.Value}"));
     }
 
     private void LoadActions()
@@ -73,6 +86,23 @@ public partial class ActionButtonOptionContext : CustomSettingsContext
         Actions.Clear();
         foreach (var action in DataSourceSelector?.SelectedDataSourceContext?.Actions ?? [])
             Actions.Add(action);
+
+        Items.Clear();
+        if (DataSourceSelector?.SelectedDataSourceContext is ILiveItemSource source)
+        {
+            foreach (var collection in source.Collections)
+                foreach (var item in source.GetItems(collection.Id))
+                    Items.Add(item);
+        }
+    }
+
+    internal static Dictionary<string, string>? WithItem(Dictionary<string, string>? arguments, string? item)
+    {
+        if (string.IsNullOrWhiteSpace(item))
+            return arguments;
+        arguments ??= new Dictionary<string, string>(StringComparer.Ordinal);
+        arguments[LiveActions.ItemArgument] = item.Trim();
+        return arguments;
     }
 
     internal static Dictionary<string, string>? ParseArguments(string? text)

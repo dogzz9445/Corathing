@@ -31,6 +31,8 @@
         <ResourceDictionary Source="pack://application:,,,/Corathing.Widgets.Basics;component/DataSources/SerialPorts/SerialPortDataSourceDataTemplates.xaml" />
         <ResourceDictionary Source="pack://application:,,,/Corathing.Widgets.Basics;component/DataSources/HttpDevices/HttpDeviceDataSourceDataTemplates.xaml" />
         <ResourceDictionary Source="pack://application:,,,/Corathing.Widgets.Basics;component/DataSources/Obs/ObsDataSourceDataTemplates.xaml" />
+        <ResourceDictionary Source="pack://application:,,,/Corathing.Widgets.Basics;component/DataSources/NetworkProfiles/NetworkProfilesDataSourceDataTemplates.xaml" />
+        <ResourceDictionary Source="pack://application:,,,/Corathing.Widgets.Basics;component/Widgets/ItemLists/ItemListDataTemplates.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
     <DataTemplate DataType="{x:Type calendars:CalendarWidgetViewModel}">

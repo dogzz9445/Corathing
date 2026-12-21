@@ -1,0 +1,100 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:Corathing.Widgets.Basics.DataSources.NetworkProfiles"
+                    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                    xmlns:settings="clr-namespace:Corathing.UI.WPF.Controls;assembly=Corathing.UI.WPF">
+
+    <!-- 데이터소스 관리 화면: 컨텍스트 자체 (위젯으로 만들기) -->
+    <DataTemplate DataType="{x:Type local:NetworkProfilesDataSourceContext}">
+        <settings:SettingsBlock CategoryText="Network Profiles:"
+                                Header="Widget"
+                                Description="Add a list widget that shows these profiles to the current dashboard.">
+            <ui:Button HorizontalAlignment="Left"
+                       Icon="{ui:SymbolIcon Add24}"
+                       Content="Create list widget"
+                       Command="{Binding CreateListWidgetCommand}" />
+        </settings:SettingsBlock>
+    </DataTemplate>
+
+    <!-- 데이터소스 설정: 기본 어댑터, 프로파일 목록 -->
+    <DataTemplate DataType="{x:Type local:NetworkProfilesDataSourceOptionContext}">
+        <StackPanel>
+            <settings:SettingsBlock CategoryText="Network Profiles:"
+                                    Header="Default adapter"
+                                    Description="Used by profiles without an adapter. Empty: the connected adapter with a gateway.">
+                <ComboBox IsEditable="True"
+                          ItemsSource="{Binding AdapterNames}"
+                          Text="{Binding DefaultAdapter, UpdateSourceTrigger=LostFocus}" />
+            </settings:SettingsBlock>
+            <settings:SettingsBlock CategoryText="Network Profiles:"
+                                    Header="Profiles"
+                                    Description="name · adapter · DHCP / IP · mask · gateway · auto DNS · DNS 1 · DNS 2. Applying asks for administrator rights.">
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type local:NetworkProfileRowContext}">
+                                <StackPanel Margin="0 0 0 10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Grid.Column="0" Margin="0 0 4 0" ToolTip="name" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                                        <TextBox Grid.Column="1" Margin="0 0 4 0" ToolTip="adapter (empty: default)" Text="{Binding Adapter, UpdateSourceTrigger=LostFocus}" />
+                                        <CheckBox Grid.Column="2" Margin="0 0 4 0" VerticalAlignment="Center" Content="DHCP" IsChecked="{Binding UseDhcp}" />
+                                        <ui:Button Grid.Column="3"
+                                                   Style="{StaticResource IconButton24}"
+                                                   Icon="{ui:SymbolIcon Delete24}"
+                                                   ToolTip="Remove"
+                                                   Command="{Binding DataContext.RemoveProfileCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                   CommandParameter="{Binding}" />
+                                    </Grid>
+                                    <Grid Margin="0 4 0 0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Grid.Column="0" Margin="0 0 4 0" ToolTip="IP address" Text="{Binding Address, UpdateSourceTrigger=LostFocus}" />
+                                        <TextBox Grid.Column="1" Margin="0 0 4 0" ToolTip="subnet mask" Text="{Binding SubnetMask, UpdateSourceTrigger=LostFocus}" />
+                                        <TextBox Grid.Column="2" Margin="0 0 4 0" ToolTip="gateway" Text="{Binding Gateway, UpdateSourceTrigger=LostFocus}" />
+                                        <CheckBox Grid.Column="3" Margin="0 0 4 0" VerticalAlignment="Center" Content="Auto DNS" IsChecked="{Binding UseDhcpDns}" />
+                                        <TextBox Grid.Column="4" Margin="0 0 4 0" ToolTip="primary DNS" Text="{Binding PrimaryDns, UpdateSourceTrigger=LostFocus}" />
+                                        <TextBox Grid.Column="5" ToolTip="secondary DNS" Text="{Binding SecondaryDns, UpdateSourceTrigger=LostFocus}" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding Error}" Foreground="#FF4D6A" FontSize="11" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Error}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding Status}" Opacity="0.7" FontSize="11" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Margin="0 4 0 0">
+                        <ui:Button Icon="{ui:SymbolIcon Add24}"
+                                   Content="Add profile"
+                                   Command="{Binding AddProfileCommand}" />
+                        <ui:Button Margin="8 0 0 0"
+                                   Icon="{ui:SymbolIcon ArrowSync24}"
+                                   Content="Add current settings"
+                                   Command="{Binding CaptureCurrentCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </settings:SettingsBlock>
+        </StackPanel>
+    </DataTemplate>
+
+</ResourceDictionary>

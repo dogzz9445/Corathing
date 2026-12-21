@@ -1,0 +1,63 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:Corathing.Widgets.Basics.Widgets.ItemLists"
+                    xmlns:settings="clr-namespace:Corathing.UI.WPF.Controls;assembly=Corathing.UI.WPF">
+
+    <DataTemplate DataType="{x:Type local:ItemListWidgetContext}">
+        <local:ItemListWidget />
+    </DataTemplate>
+
+    <!-- 위젯 설정 -->
+    <DataTemplate DataType="{x:Type local:ItemListOptionContext}">
+        <StackPanel>
+            <settings:SettingsBlock CategoryText="Item List:"
+                                    Header="Data source"
+                                    Description="A data source with item lists, e.g. Network Profiles.">
+                <StackPanel>
+                    <ContentPresenter Content="{Binding DataSourceSelector}" />
+                    <TextBlock Text="{Binding Hint}" Foreground="#FF4D6A" FontSize="11" TextWrapping="Wrap" />
+                </StackPanel>
+            </settings:SettingsBlock>
+            <settings:SettingsBlock CategoryText="Item List:"
+                                    Header="List"
+                                    Description="Empty: the first list of the data source.">
+                <ComboBox IsEditable="True"
+                          ItemsSource="{Binding Collections}"
+                          TextSearch.TextPath="Id"
+                          Text="{Binding Collection, UpdateSourceTrigger=LostFocus}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Id}" />
+                                <TextBlock Margin="8 0 0 0" Opacity="0.6" Text="{Binding Name}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </settings:SettingsBlock>
+            <settings:SettingsBlock CategoryText="Item List:"
+                                    Header="Item action"
+                                    Description="What the button on each item runs. Empty: the list's default (apply).">
+                <ComboBox IsEditable="True"
+                          ItemsSource="{Binding Actions}"
+                          TextSearch.TextPath="Id"
+                          Text="{Binding ItemAction, UpdateSourceTrigger=LostFocus}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Id}" />
+                                <TextBlock Margin="8 0 0 0" Opacity="0.6" Text="{Binding Name}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </settings:SettingsBlock>
+            <settings:SettingsBlock CategoryText="Item List:"
+                                    Header="Allow editing"
+                                    Description="Add, edit, duplicate and remove items from the widget.">
+                <CheckBox IsChecked="{Binding AllowEdit}" />
+            </settings:SettingsBlock>
+        </StackPanel>
+    </DataTemplate>
+
+</ResourceDictionary>

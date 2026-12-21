@@ -62,12 +62,25 @@ public partial class ActionButtonWidgetContext : WidgetContext
 
         var action = ResolveAction();
         LabelText = !string.IsNullOrWhiteSpace(option.Label) ? option.Label
-            : action?.Name ?? option.Action ?? "Action";
+            : FindItemTitle() ?? action?.Name ?? option.Action ?? "Action";
         StatusText = _dataSource == null ? "No data source selected."
             : action == null ? $"No action '{option.Action}'."
             : null;
         LastSucceeded = null;
         InvokeCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>
+    /// 인자 <c>item</c> 이 있고 데이터소스가 항목 목록을 내면 그 항목 제목.
+    /// </summary>
+    private string? FindItemTitle()
+    {
+        if (_dataSource is not ILiveItemSource source
+            || _option.Arguments?.GetValueOrDefault(LiveActions.ItemArgument) is not { } itemId)
+            return null;
+        return source.Collections
+            .SelectMany(c => source.GetItems(c.Id))
+            .FirstOrDefault(i => i.Id == itemId)?.Title;
     }
 
     private LiveActionInfo? ResolveAction()

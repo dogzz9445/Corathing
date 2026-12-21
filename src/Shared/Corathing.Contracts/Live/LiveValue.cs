@@ -106,6 +106,27 @@ public static class LiveActions
 
     /// <summary>값은 글자로 넘긴다 ("true", "42", "abc"). 데이터소스가 포인트 종류에 맞게 해석한다.</summary>
     public const string ValueArgument = "value";
+
+    // 항목 목록(ILiveItemSource) 액션. 필드 값은 필드 id 를 인자 이름으로 그대로 넘긴다.
+
+    /// <summary>항목을 적용·실행한다 (예: 네트워크 프로파일 적용). 인자: <see cref="ItemArgument"/>.</summary>
+    public const string Apply = "apply";
+
+    /// <summary>새 항목. 인자: <see cref="CollectionArgument"/>(비우면 첫 컬렉션) + 필드 id 들.</summary>
+    public const string Add = "add";
+
+    /// <summary>항목을 고친다. 인자: <see cref="ItemArgument"/> + 바꿀 필드 id 들 (안 준 필드는 그대로).</summary>
+    public const string Update = "update";
+
+    /// <summary>항목을 지운다. 인자: <see cref="ItemArgument"/>.</summary>
+    public const string Remove = "remove";
+
+    /// <summary>항목을 복사해 새 항목을 만든다. 인자: <see cref="ItemArgument"/>.</summary>
+    public const string Duplicate = "duplicate";
+
+    public const string ItemArgument = "item";
+
+    public const string CollectionArgument = "collection";
 }
 
 public sealed record LiveActionResult(bool Success, string? Message = null)

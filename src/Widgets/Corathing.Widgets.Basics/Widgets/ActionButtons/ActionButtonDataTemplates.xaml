@@ -32,8 +32,25 @@
                 </ComboBox>
             </settings:SettingsBlock>
             <settings:SettingsBlock CategoryText="Action Button:"
+                                    Header="Item"
+                                    Description="For data sources with item lists (e.g. Network Profiles): the item the action works on. Saved as the 'item' argument.">
+                <ComboBox IsEditable="True"
+                          ItemsSource="{Binding Items}"
+                          TextSearch.TextPath="Id"
+                          Text="{Binding Item, UpdateSourceTrigger=LostFocus}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Id}" />
+                                <TextBlock Margin="8 0 0 0" Opacity="0.6" Text="{Binding Title}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </settings:SettingsBlock>
+            <settings:SettingsBlock CategoryText="Action Button:"
                                     Header="Label"
-                                    Description="Empty: the action name.">
+                                    Description="Empty: the item title, or the action name.">
                 <TextBox Text="{Binding Label, UpdateSourceTrigger=LostFocus}" />
             </settings:SettingsBlock>
             <settings:SettingsBlock CategoryText="Action Button:"

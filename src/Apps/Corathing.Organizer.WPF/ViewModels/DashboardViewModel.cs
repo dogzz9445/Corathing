@@ -18,6 +18,7 @@ using CommunityToolkit.Mvvm.Messaging;
 
 using Corathing.Contracts.Bases;
 using Corathing.Contracts.Entries;
+using Corathing.Contracts.Messages;
 using Corathing.Contracts.Services;
 using Corathing.Contracts.Utils.Manifests;
 using Corathing.Dashboards.WPF.Controls;
@@ -46,7 +47,7 @@ namespace Corathing.Organizer.WPF.ViewModels;
 /// </summary>
 /// <seealso cref="Infrastructure.ViewModelBase" />
 /// <seealso cref="WpfDashboardControl.Dashboards.IDashboardConfigurationHandler" />
-public partial class DashboardViewModel : ObservableObject, IRecipient<ApplyLayoutMessage>
+public partial class DashboardViewModel : ObservableObject, IRecipient<ApplyLayoutMessage>, IRecipient<CreateWidgetRequestMessage>
 {
     #region Private Fields
     private IServiceProvider _services;
@@ -221,6 +222,8 @@ public partial class DashboardViewModel : ObservableObject, IRecipient<ApplyLayo
         // Loaded 가 다시 올 수 있으므로 (창 재배치 등) 한 번만 등록한다.
         if (!WeakReferenceMessenger.Default.IsRegistered<ApplyLayoutMessage>(this))
             WeakReferenceMessenger.Default.Register<ApplyLayoutMessage>(this);
+        if (!WeakReferenceMessenger.Default.IsRegistered<CreateWidgetRequestMessage>(this))
+            WeakReferenceMessenger.Default.Register<CreateWidgetRequestMessage>(this);
         ShowTemplateGalleryOnFirstRun();
 
         return Task.CompletedTask;
@@ -239,6 +242,36 @@ public partial class DashboardViewModel : ObservableObject, IRecipient<ApplyLayo
 
         var navigationService = _services.GetRequiredService<INavigationDialogService>();
         await navigationService.Navigate<TemplateGalleryView>(true);
+    }
+
+    /// <summary>
+    /// 위젯(예: 리스트 위젯의 "버튼 위젯으로 만들기")이나 데이터소스 화면이 요청한 위젯을 만든다.
+    /// 보낸 위젯이 있는 워크플로에 넣고, 없으면 지금 선택된 워크플로에 넣는다.
+    /// </summary>
+    public void Receive(CreateWidgetRequestMessage message)
+    {
+        if (_services == null)
+            return;
+
+        var workflow = (message.SourceWidgetId is Guid sourceId
+                ? Projects?.SelectMany(p => p.Workflows).FirstOrDefault(w => w.Widgets.Any(widget => widget.WidgetId == sourceId))
+                : null)
+            ?? SelectedProject?.SelectedWorkflow;
+        if (workflow == null)
+            return;
+
+        var packageService = _services.GetRequiredService<IPackageService>();
+        var context = packageService.CreateWidgetContext(message.WidgetContextTypeName);
+        if (context?.State == null)
+            return;
+
+        if (message.CustomSettings != null)
+            context.State.CustomSettings = message.CustomSettings;
+        if (!string.IsNullOrWhiteSpace(message.Title))
+            context.State.CoreSettings.Title = message.Title;
+        context.ApplyState(context.State);
+        context.EditMode = workflow.EditMode;
+        workflow.AddWidget(context);
     }
 
     /// <summary>템플릿 갤러리(또는 다른 곳)가 보낸 레이아웃을 지금 화면과 상태에 적용한다.</summary>
