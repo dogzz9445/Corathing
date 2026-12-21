@@ -104,9 +104,11 @@ Organizer (Package/DataSource 서비스) → Organizer.WPF (DI, 뷰, 뷰모델)
 - 쓰기는 표준 액션 이름(`LiveActions.Set`/`Toggle`, 인자 `point`/`value`)을 쓰고, 바꿀 수 있는 포인트는 `Writable: true` 로 표시한다. 그래야 토글 같은 범용 위젯이 붙는다.
 - 구독하는 위젯은 `LiveWidgetContext` 를 상속하고 뷰 생성자에서 `LiveWidgetViewAttacher.Register(this)` — `OnCreate` 에서 구독하면 설정 창 미리보기 위젯이 구독을 놓지 않는다.
 - 범용 위젯의 옵션은 `[ReferenceCoraDataSourceProperty(typeof(LiveDataSourceContext))]` 로 기반 타입을 가리킨다.
-- 테스트 프로젝트가 링크해서 리눅스에서 돌리는 파일이 있다 (목록: 테스트 csproj 의 `Linked\` 항목 — 시스템 지표 계산, 값 추출, 변수, 슬라이더 계산, `DataSources/Links/`, 소켓·HTTP 장치·OBS 데이터소스 전체). 여기에 WPF/Windows 타입을 넣지 말 것.
+- 테스트 프로젝트가 링크해서 리눅스에서 돌리는 파일이 있다 (목록: 테스트 csproj 의 `Linked\` 항목 — 시스템 지표 계산, 값 추출, 변수, 슬라이더 계산, `DataSources/Links/`, 소켓·HTTP 장치·OBS·네트워크 프로파일 데이터소스 전체). 여기에 WPF/Windows 타입을 넣지 말 것.
 - 바이트 스트림으로 장치와 주고받는 데이터소스는 `LinkDataSourceContext<TOption>` 을 상속하고 연결을 여는 방법(`OpenAsync`)만 구현한다 (소켓·시리얼 참고).
 - 장치 포인트 정의(`DevicePointDefinition`)와 설정 표(`DevicePointsEditor`)는 소켓·시리얼·HTTP 장치가 같이 쓴다. 바꾸면 셋 다 확인.
+- 설정 묶음 목록(프로파일 등)이 있는 데이터소스는 `ILiveItemSource` 를 더 구현하고 고치는 일은 표준 액션(`apply`/`add`/`update`/`remove`/`duplicate`)으로 받는다. 리스트 위젯과 액션 버튼의 항목 선택이 그대로 붙는다 (백서 4장, D-31).
+- 플러그인에서 대시보드에 위젯을 만들 때는 `CreateWidgetRequestMessage` 를 `WeakReferenceMessenger.Default` 로 보낸다 (`DashboardViewModel` 이 받는다).
 
 ### 서비스 레이어 (Organizer.WPF DI)
 
